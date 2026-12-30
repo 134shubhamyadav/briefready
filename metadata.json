@@ -1,0 +1,7 @@
+{
+  "name": "BriefReady",
+  "description": "Transform raw client project requests (text, PDF, DOCX) into clear, editable project briefs. Separates confirmed requirements from unclear wording, conflicting statements, and missing decisions with verbatim quotes and downloadable PDF export.",
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

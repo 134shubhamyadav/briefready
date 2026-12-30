@@ -10,8 +10,8 @@ export function validateRequestText(text) {
 
   if (!trimmed) {
     error = 'Please paste a project request or upload a PDF/DOCX file to continue.';
-  } else if (charCount < 12) {
-    error = 'Please enter at least a short sentence (12+ characters) so BriefReady can review it.';
+  } else if (charCount < 10) {
+    error = 'Please enter at least a short sentence (10+ characters) so BriefReady can review it.';
   } else if (wordCount < 10) {
     warnings.push(
       'Very short request detected. BriefReady will still extract what is stated and flag missing decisions.'

@@ -1,26 +1,41 @@
-import { FlaskConical, Server } from 'lucide-react';
-import { APP_CONFIG } from '../../constants/config';
+import { useEffect, useState } from 'react';
+import { analysisService } from '../../services/analysisService';
 
 export function ModeBadge({ compact = false }) {
-  if (APP_CONFIG.useMockApi) {
+  const [aiConfigured, setAiConfigured] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    analysisService
+      .getHealth()
+      .then((health) => {
+        if (active) setAiConfigured(Boolean(health?.aiConfigured));
+      })
+      .catch(() => {
+        if (active) setAiConfigured(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (aiConfigured === true) {
     return (
       <span
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200"
-        title="Running locally with deterministic analysis and browser storage. Ready to connect to FastAPI + Gemini."
+        className="text-xs font-medium text-confirmed-text whitespace-nowrap shrink-0"
+        title="Gemini AI is configured on the server alongside the Built-in Rule Engine, PDF/DOCX extraction, and PDF export."
       >
-        <FlaskConical className="w-3 h-3 shrink-0" aria-hidden="true" />
-        <span>{compact ? 'Demo Mode' : 'Demo Mode · Local Processing'}</span>
+        {compact ? 'Gemini AI active' : 'Gemini AI · Local briefs'}
       </span>
     );
   }
 
   return (
     <span
-      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200"
-      title={`Connected to API: ${APP_CONFIG.apiBaseUrl}`}
+      className="text-xs font-medium text-ink-500 whitespace-nowrap shrink-0"
+      title="Built-in Rule Engine, PDF/DOCX extraction, and PDF export are active. Add a free GEMINI_API_KEY in .env or Settings > Secrets to enable Gemini AI."
     >
-      <Server className="w-3 h-3 shrink-0" aria-hidden="true" />
-      <span>Live API</span>
+      {compact ? 'Rule Engine active' : 'Rule Engine · Local briefs'}
     </span>
   );
 }

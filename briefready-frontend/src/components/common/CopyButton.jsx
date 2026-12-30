@@ -34,7 +34,7 @@ export function CopyButton({
       size={size}
       onClick={handleCopy}
       icon={copied ? Check : Copy}
-      className={copied ? 'text-emerald-700 border-emerald-300 bg-emerald-50 hover:bg-emerald-50 ' + className : className}
+      className={copied ? 'text-confirmed-text border-confirmed-border bg-confirmed-bg hover:bg-confirmed-bg ' + className : className}
       aria-live="polite"
     >
       {copied ? copiedLabel : label}

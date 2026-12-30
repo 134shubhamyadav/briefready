@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
   CheckSquare,
@@ -18,6 +19,7 @@ import { PRIORITY_LEVELS } from '../constants/taxonomy';
 import { formatBriefAsMarkdown, formatBriefAsPlainText } from '../utils/formatters';
 import { Button } from '../components/ui/Button';
 import { ProgressBar } from '../components/ui/ProgressBar';
+import { EASE_EDITORIAL } from '../components/ui/MotionPrimitives';
 import { CopyButton } from '../components/common/CopyButton';
 import { EmptyState } from '../components/common/EmptyState';
 import { WorkspaceTabs } from '../components/navigation/WorkspaceTabs';
@@ -70,16 +72,24 @@ export function ReviewWorkspacePage() {
   };
 
   const handleSelectHighlight = (reqId) => {
+    const switchingTabs = activeTab !== 'analysis';
     setActiveRequirementId(reqId);
-    setActiveTab('analysis');
-    setSearchParams({ tab: 'analysis' }, { replace: true });
+    if (switchingTabs) {
+      setActiveTab('analysis');
+      setSearchParams({ tab: 'analysis' }, { replace: true });
+    }
     setMobilePane('review');
 
-    // Scroll right panel to the linked card after render
-    requestAnimationFrame(() => {
+    // Scroll right panel to the linked card after AnimatePresence mounts the Analysis tab
+    const scrollToCard = () => {
       const el = reviewScrollRef.current?.querySelector(`[data-card-id="${reqId}"]`);
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    });
+    };
+    if (switchingTabs) {
+      setTimeout(scrollToCard, 240);
+    } else {
+      requestAnimationFrame(scrollToCard);
+    }
   };
 
   const filteredRequirements = useMemo(() => {
@@ -92,6 +102,7 @@ export function ReviewWorkspacePage() {
         r.title.toLowerCase().includes(q) ||
         r.category.toLowerCase().includes(q) ||
         (r.quote || '').toLowerCase().includes(q) ||
+        (r.conflictQuote || '').toLowerCase().includes(q) ||
         (r.rationale || '').toLowerCase().includes(q)
       );
     });
@@ -200,17 +211,28 @@ export function ReviewWorkspacePage() {
             ? {
                 ...r,
                 status: 'confirmed',
+                conflictQuote: null,
                 rationale: `Client confirmed: ${answerText}`,
               }
             : r
         );
 
         if (target.briefField) {
+          const prevAnswer = question.answer?.trim() || '';
           const existing = nextBrief[target.briefField]?.trim() || '';
           const isTbc = !existing || existing.toLowerCase() === 'to be confirmed';
-          nextBrief[target.briefField] = isTbc
-            ? answerText
-            : `${existing}\nConfirmed update: ${answerText}`;
+          if (isTbc) {
+            nextBrief[target.briefField] = answerText;
+          } else if (prevAnswer && existing === prevAnswer) {
+            nextBrief[target.briefField] = answerText;
+          } else if (prevAnswer && existing.includes(`Confirmed update: ${prevAnswer}`)) {
+            nextBrief[target.briefField] = existing.replace(
+              `Confirmed update: ${prevAnswer}`,
+              `Confirmed update: ${answerText}`
+            );
+          } else if (!existing.includes(answerText)) {
+            nextBrief[target.briefField] = `${existing}\nConfirmed update: ${answerText}`;
+          }
         }
 
         nextChecklist = nextChecklist.map((item) =>
@@ -286,27 +308,27 @@ export function ReviewWorkspacePage() {
                   value={project.title}
                   onChange={(e) => updateProject(project.id, { title: e.target.value })}
                   aria-label="Project title"
-                  className="text-base sm:text-lg font-bold tracking-tight text-ink-900 bg-transparent border border-transparent hover:border-ink-200 focus:border-brand-600 focus:bg-white rounded px-1.5 -ml-1.5 max-w-full truncate"
+                  className="font-display text-lg sm:text-xl font-bold tracking-tight text-ink-900 bg-transparent border border-transparent hover:border-ink-200 focus:border-brand-700 focus:bg-white rounded px-1.5 -ml-1.5 max-w-full truncate"
                 />
                 <select
                   value={project.status}
                   onChange={(e) => updateProject(project.id, { status: e.target.value })}
                   aria-label="Brief status"
-                  className="text-xs font-medium px-2 py-1 rounded-full border border-ink-200 bg-ink-50 text-ink-700 cursor-pointer"
+                  className="text-xs font-semibold px-2.5 py-1 rounded-md border border-ink-200 bg-ink-50 text-ink-700 cursor-pointer"
                 >
                   <option value="draft">Draft</option>
                   <option value="awaiting_client">Awaiting Client</option>
                   <option value="ready">Ready for Sign-off</option>
                 </select>
               </div>
-              <div className="flex flex-wrap items-center gap-3 text-xs text-ink-500 mt-0.5">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-ink-500 mt-0.5 tabular-nums">
                 <input
                   type="text"
                   value={project.clientName || ''}
                   onChange={(e) => updateProject(project.id, { clientName: e.target.value })}
                   placeholder="Add client name..."
                   aria-label="Client name"
-                  className="bg-transparent border-b border-transparent hover:border-ink-300 focus:border-brand-600 text-ink-700 placeholder:text-ink-400 text-xs w-40"
+                  className="bg-transparent border-b border-transparent hover:border-ink-300 focus:border-brand-700 text-ink-700 placeholder:text-ink-400 text-xs w-40"
                 />
                 <span className="hidden sm:inline text-ink-300">|</span>
                 <span className="flex items-center gap-2">
@@ -319,6 +341,18 @@ export function ReviewWorkspacePage() {
                     />
                   </span>
                 </span>
+                {project.analysisSource && (
+                  <>
+                    <span className="hidden sm:inline text-ink-300">|</span>
+                    <span className="text-[11px] font-medium text-ink-500">
+                      {String(project.analysisSource).startsWith('gemini')
+                        ? 'Gemini AI'
+                        : project.analysisSource === 'rule-engine'
+                        ? 'Rule Engine'
+                        : 'Local Brief'}
+                    </span>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -386,7 +420,7 @@ export function ReviewWorkspacePage() {
 
         {/* Right: Review / Questions / Brief */}
         <section
-          className={`lg:col-span-7 flex flex-col bg-white border border-ink-200 rounded-xl shadow-card overflow-hidden h-full min-h-[60vh] lg:min-h-0 ${
+          className={`lg:col-span-7 flex flex-col bg-white border border-ink-200 rounded-xl overflow-hidden h-full min-h-[60vh] lg:min-h-0 ${
             mobilePane === 'review' ? 'flex' : 'hidden lg:flex'
           }`}
         >
@@ -398,8 +432,16 @@ export function ReviewWorkspacePage() {
             ref={reviewScrollRef}
             className="flex-1 overflow-y-auto subtle-scrollbar p-4 sm:p-5 bg-ink-50/40"
           >
-            {activeTab === 'analysis' && (
-              <div className="space-y-4">
+            <AnimatePresence mode="wait" initial={false}>
+              {activeTab === 'analysis' && (
+                <motion.div
+                  key="tab-analysis"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.18, ease: EASE_EDITORIAL }}
+                  className="space-y-4"
+                >
                 <SearchFilterBar
                   searchValue={reqSearch}
                   onSearchChange={setReqSearch}
@@ -410,6 +452,7 @@ export function ReviewWorkspacePage() {
                     { value: 'all', label: 'All', count: summary.total },
                     { value: 'confirmed', label: 'Confirmed', count: summary.confirmed },
                     { value: 'unclear', label: 'Unclear', count: summary.unclear },
+                    { value: 'conflicting', label: 'Conflicting', count: summary.conflicting },
                     { value: 'missing', label: 'Missing', count: summary.missing },
                   ]}
                   rightSlot={
@@ -447,11 +490,18 @@ export function ReviewWorkspacePage() {
                     ))}
                   </div>
                 )}
-              </div>
+              </motion.div>
             )}
 
             {activeTab === 'questions' && (
-              <div className="space-y-5">
+              <motion.div
+                key="tab-questions"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.18, ease: EASE_EDITORIAL }}
+                className="space-y-5"
+              >
                 <ClientMessageComposer
                   questions={sortedQuestions}
                   projectTitle={project.title}
@@ -490,7 +540,7 @@ export function ReviewWorkspacePage() {
                 {/* Add Custom Question */}
                 <form
                   onSubmit={handleAddQuestion}
-                  className="bg-white border border-ink-200 rounded-xl p-4 shadow-card space-y-2.5"
+                  className="bg-white border border-ink-200 rounded-xl p-4 space-y-2.5"
                 >
                   <p className="text-xs font-semibold text-ink-700">Add a custom question</p>
                   <div className="flex flex-col sm:flex-row gap-2">
@@ -499,7 +549,7 @@ export function ReviewWorkspacePage() {
                       value={newQuestionText}
                       onChange={(e) => setNewQuestionText(e.target.value)}
                       placeholder="Ask the client something specific..."
-                      className="flex-1 px-3 py-1.5 text-sm border border-ink-200 rounded-lg focus:border-brand-600"
+                      className="flex-1 px-3 py-1.5 text-sm border border-ink-200 rounded-lg focus:border-brand-700"
                     />
                     <select
                       value={newQuestionPriority}
@@ -516,11 +566,18 @@ export function ReviewWorkspacePage() {
                     </Button>
                   </div>
                 </form>
-              </div>
+              </motion.div>
             )}
 
             {activeTab === 'brief' && (
-              <div className="space-y-6">
+              <motion.div
+                key="tab-brief"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.18, ease: EASE_EDITORIAL }}
+                className="space-y-6"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-sm font-semibold text-ink-900">Editable Draft Brief</h3>
@@ -554,8 +611,9 @@ export function ReviewWorkspacePage() {
                   onAdd={handleAddChecklist}
                   onDelete={handleDeleteChecklist}
                 />
-              </div>
+              </motion.div>
             )}
+            </AnimatePresence>
           </div>
         </section>
       </div>

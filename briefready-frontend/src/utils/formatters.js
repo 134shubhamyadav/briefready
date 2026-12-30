@@ -1,4 +1,4 @@
-import { BRIEF_SECTION_LABELS, PRIORITY_LEVELS, STATUS_META } from '../constants/taxonomy';
+import { BRIEF_SECTION_LABELS, PRIORITY_LEVELS } from '../constants/taxonomy';
 
 export function formatShortDate(isoString) {
   if (!isoString) return '—';
@@ -24,8 +24,8 @@ export function formatRelativeTime(isoString) {
   return formatShortDate(isoString);
 }
 
-export function formatQuestionsForClient(questions, projectTitle = 'your project') {
-  const included = questions
+export function formatQuestionsForClient(questions = [], projectTitle = 'your project') {
+  const included = (Array.isArray(questions) ? questions : [])
     .filter((q) => q.includeInMessage !== false && !q.answer?.trim())
     .sort((a, b) => (PRIORITY_LEVELS[a.priority]?.rank || 9) - (PRIORITY_LEVELS[b.priority]?.rank || 9));
 
@@ -56,6 +56,7 @@ export function formatBriefAsMarkdown(project) {
 
   const confirmed = requirements.filter((r) => r.status === 'confirmed');
   const unclear = requirements.filter((r) => r.status === 'unclear');
+  const conflicting = requirements.filter((r) => r.status === 'conflicting');
   const missing = requirements.filter((r) => r.status === 'missing');
 
   const sectionLines = BRIEF_SECTION_LABELS.map((sec) => {
@@ -79,7 +80,7 @@ export function formatBriefAsMarkdown(project) {
     ``,
     `**Client:** ${project.clientName || 'To be confirmed'}  `,
     `**Updated:** ${formatShortDate(project.updatedAt)}  `,
-    `**Status:** ${confirmed.length} Confirmed · ${unclear.length} Unclear · ${missing.length} Missing`,
+    `**Status:** ${confirmed.length} Confirmed · ${unclear.length} Unclear · ${conflicting.length} Conflicting · ${missing.length} Missing`,
     ``,
     `---`,
     ``,
@@ -97,12 +98,25 @@ export function formatBriefAsMarkdown(project) {
     `## Open Questions for Client`,
     ``,
     ...(openQuestions.length ? openQuestions : ['All clarification questions have been answered.']),
+    ...(conflicting.length
+      ? [
+          ``,
+          `---`,
+          ``,
+          `## Conflicting Requirements to Resolve`,
+          ``,
+          ...conflicting.map(
+            (c) =>
+              `- **${c.title}**: "${c.quote || 'N/A'}" vs. "${c.conflictQuote || 'N/A'}" — ${c.rationale}`
+          ),
+        ]
+      : []),
     ``,
     `---`,
     ``,
     `## Source Review Summary`,
     ``,
-    `> "${project.sourceText.trim().replace(/\n+/g, ' ')}"`,
+    `> "${(project.sourceText || '').trim().replace(/\n+/g, ' ')}"`,
     ``,
     `Generated with BriefReady — unresolved items remain marked "To be confirmed" until explicitly approved.`,
   ].join('\n');
@@ -135,6 +149,18 @@ export function formatBriefAsPlainText(project) {
         .join('\n')
     : 'None — all questions answered.';
 
+  const conflicting = (project.requirements || []).filter((r) => r.status === 'conflicting');
+  const conflictsSection = conflicting.length
+    ? [
+        ``,
+        `==================================================`,
+        `CONFLICTING REQUIREMENTS TO RESOLVE`,
+        ...conflicting.map(
+          (c) => `- ${c.title}: "${c.quote || 'N/A'}" vs. "${c.conflictQuote || 'N/A'}" (${c.rationale})`
+        ),
+      ]
+    : [];
+
   return [
     `PROJECT BRIEF: ${project.title}`,
     `Client: ${project.clientName || 'To be confirmed'}`,
@@ -146,6 +172,7 @@ export function formatBriefAsPlainText(project) {
     `==================================================`,
     `DELIVERABLES CHECKLIST`,
     checklistText,
+    ...conflictsSection,
     ``,
     `==================================================`,
     `OPEN QUESTIONS FOR CLIENT`,
@@ -161,24 +188,23 @@ export function getRequirementSummary(requirements = []) {
     (acc, item) => {
       if (item.status === 'confirmed') acc.confirmed += 1;
       else if (item.status === 'unclear') acc.unclear += 1;
+      else if (item.status === 'conflicting') acc.conflicting += 1;
       else if (item.status === 'missing') acc.missing += 1;
       acc.total += 1;
       return acc;
     },
-    { confirmed: 0, unclear: 0, missing: 0, total: 0 }
+    { confirmed: 0, unclear: 0, conflicting: 0, missing: 0, total: 0 }
   );
 }
 
 export function getReadinessPercentage(requirements = [], questions = []) {
-  if (!requirements.length) return 0;
+  if (!requirements.length && !questions.length) return 0;
   const confirmedCount = requirements.filter((r) => r.status === 'confirmed').length;
-  const answeredCount = questions.filter((q) => q.answer?.trim()).length;
-  const totalChecks = requirements.length + Math.max(0, questions.length - answeredCount) * 0;
-  return Math.round((confirmedCount / Math.max(1, totalChecks)) * 100);
-}
-
-export function getStatusLabel(status) {
-  return STATUS_META[status]?.label || 'Unknown';
+  const unlinkedAnswered = questions.filter((q) => !q.linkedRequirementId && q.answer?.trim()).length;
+  const unlinkedTotal = questions.filter((q) => !q.linkedRequirementId).length;
+  const resolved = confirmedCount + unlinkedAnswered;
+  const total = requirements.length + unlinkedTotal;
+  return Math.round((resolved / Math.max(1, total)) * 100);
 }
 
 export function slugifyFilename(title = 'project-brief') {

@@ -1,5 +1,8 @@
-import { Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import { AnimatePresence } from 'framer-motion';
 import { ROUTES } from '../constants/routes';
+import { PageTransition } from '../components/ui/MotionPrimitives';
 import { HomePage } from '../pages/HomePage';
 import { DashboardPage } from '../pages/DashboardPage';
 import { NewRequestPage } from '../pages/NewRequestPage';
@@ -9,15 +12,23 @@ import { HowItWorksPage } from '../pages/HowItWorksPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 
 export function AppRoutes() {
+  const location = useLocation();
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [location.pathname]);
+
   return (
-    <Routes>
-      <Route path={ROUTES.HOME} element={<HomePage />} />
-      <Route path={ROUTES.DASHBOARD} element={<DashboardPage />} />
-      <Route path={ROUTES.NEW_REQUEST} element={<NewRequestPage />} />
-      <Route path={ROUTES.PROJECT_REVIEW()} element={<ReviewWorkspacePage />} />
-      <Route path={ROUTES.PROJECT_EXPORT()} element={<ExportPreviewPage />} />
-      <Route path={ROUTES.WORKFLOW} element={<HowItWorksPage />} />
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+    <AnimatePresence mode="wait" initial={false}>
+      <Routes location={location} key={location.pathname}>
+        <Route path={ROUTES.HOME} element={<PageTransition><HomePage /></PageTransition>} />
+        <Route path={ROUTES.DASHBOARD} element={<PageTransition><DashboardPage /></PageTransition>} />
+        <Route path={ROUTES.NEW_REQUEST} element={<PageTransition><NewRequestPage /></PageTransition>} />
+        <Route path={ROUTES.PROJECT_REVIEW()} element={<PageTransition><ReviewWorkspacePage /></PageTransition>} />
+        <Route path={ROUTES.PROJECT_EXPORT()} element={<PageTransition><ExportPreviewPage /></PageTransition>} />
+        <Route path={ROUTES.WORKFLOW} element={<PageTransition><HowItWorksPage /></PageTransition>} />
+        <Route path="*" element={<PageTransition><NotFoundPage /></PageTransition>} />
+      </Routes>
+    </AnimatePresence>
   );
 }

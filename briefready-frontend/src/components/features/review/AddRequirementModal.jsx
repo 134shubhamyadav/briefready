@@ -8,6 +8,7 @@ export function AddRequirementModal({ isOpen, onClose, onAdd }) {
   const [status, setStatus] = useState('confirmed');
   const [category, setCategory] = useState('Feature');
   const [quote, setQuote] = useState('');
+  const [conflictQuote, setConflictQuote] = useState('');
   const [rationale, setRationale] = useState('');
   const [error, setError] = useState('');
 
@@ -16,6 +17,7 @@ export function AddRequirementModal({ isOpen, onClose, onAdd }) {
     setStatus('confirmed');
     setCategory('Feature');
     setQuote('');
+    setConflictQuote('');
     setRationale('');
     setError('');
   };
@@ -32,6 +34,7 @@ export function AddRequirementModal({ isOpen, onClose, onAdd }) {
       status,
       category,
       quote: quote.trim() || null,
+      conflictQuote: status === 'conflicting' ? conflictQuote.trim() || null : null,
       rationale: rationale.trim() || 'Added manually during human review.',
       briefField: category === 'Date' ? 'timeline' : category === 'Deliverable' ? 'scope' : null,
     });
@@ -60,6 +63,7 @@ export function AddRequirementModal({ isOpen, onClose, onAdd }) {
             >
               <option value="confirmed">Confirmed</option>
               <option value="unclear">Unclear</option>
+              <option value="conflicting">Conflicting</option>
               <option value="missing">Missing</option>
             </select>
           </div>
@@ -91,7 +95,7 @@ export function AddRequirementModal({ isOpen, onClose, onAdd }) {
             placeholder="e.g., Blog RSS feed requested"
             className="w-full px-3 py-2 text-sm border border-ink-200 rounded-lg"
           />
-          {error && <p className="mt-1 text-xs text-rose-600">{error}</p>}
+          {error && <p className="mt-1 text-xs text-missing-text">{error}</p>}
         </div>
 
         <div>
@@ -106,6 +110,21 @@ export function AddRequirementModal({ isOpen, onClose, onAdd }) {
             className="w-full px-3 py-2 text-sm font-mono border border-ink-200 rounded-lg"
           />
         </div>
+
+        {status === 'conflicting' && (
+          <div>
+            <label className="block text-xs font-semibold text-conflict-text mb-1">
+              Contradicting Phrase (optional)
+            </label>
+            <input
+              type="text"
+              value={conflictQuote}
+              onChange={(e) => setConflictQuote(e.target.value)}
+              placeholder="Paste the second phrase that conflicts with the first"
+              className="w-full px-3 py-2 text-sm font-mono border border-conflict-border bg-conflict-bg/50 rounded-lg"
+            />
+          </div>
+        )}
 
         <div>
           <label className="block text-xs font-medium text-ink-700 mb-1">Notes / Rationale</label>

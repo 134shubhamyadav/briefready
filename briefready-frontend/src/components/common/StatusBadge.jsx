@@ -1,10 +1,11 @@
-import { AlertCircle, CheckCircle2, HelpCircle } from 'lucide-react';
+import { AlertCircle, AlertTriangle, CheckCircle2, HelpCircle } from 'lucide-react';
 import { STATUS_META } from '../../constants/taxonomy';
 import { Badge } from '../ui/Badge';
 
 const STATUS_ICONS = {
   confirmed: CheckCircle2,
   unclear: HelpCircle,
+  conflicting: AlertTriangle,
   missing: AlertCircle,
 };
 

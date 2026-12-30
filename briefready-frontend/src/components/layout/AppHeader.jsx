@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
-import { Menu, Plus, X } from 'lucide-react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Menu, X } from 'lucide-react';
 import { ROUTES } from '../../constants/routes';
+import { EASE_EDITORIAL, SPRING_SNAPPY } from '../ui/MotionPrimitives';
 import { Button } from '../ui/Button';
-import { ModeBadge } from '../common/ModeBadge';
 
 const NAV_ITEMS = [
+  { to: ROUTES.HOME, label: 'Overview', end: true },
   { to: ROUTES.DASHBOARD, label: 'Briefs' },
   { to: ROUTES.NEW_REQUEST, label: 'New Review' },
   { to: ROUTES.WORKFLOW, label: 'How It Works' },
@@ -13,79 +15,93 @@ const NAV_ITEMS = [
 
 export function BrandMark() {
   return (
-    <Link to={ROUTES.HOME} className="flex items-center gap-2.5 group shrink-0">
-      <div className="w-8 h-8 rounded-lg bg-ink-900 flex items-center justify-center shadow-sm group-hover:bg-ink-800 transition-colors">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path
-            d="M5 4.5C5 3.67 5.67 3 6.5 3H14.5L19 7.5V19.5C19 20.33 18.33 21 17.5 21H6.5C5.67 21 5 20.33 5 19.5V4.5Z"
-            stroke="#ffffff"
-            strokeWidth="1.8"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M8.5 12.2L10.8 14.5L15.5 9.5"
-            stroke="#34d399"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path d="M8.5 17H15.5" stroke="#94a3b8" strokeWidth="1.7" strokeLinecap="round" />
-        </svg>
-      </div>
-      <div className="leading-none">
-        <span className="text-[15px] font-bold tracking-tight text-ink-900">BriefReady</span>
-        <span className="hidden sm:block text-[10px] font-medium text-ink-500 mt-0.5 tracking-wide uppercase">
-          Scope Review
-        </span>
-      </div>
+    <Link
+      to={ROUTES.HOME}
+      className="group inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 text-ink-900 hover:text-brand-700 transition-colors"
+    >
+      <svg
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+        className="shrink-0 transition-transform duration-200 group-hover:scale-105"
+      >
+        <rect x="2" y="2" width="20" height="20" rx="5" fill="#0f5c4d" />
+        <path
+          d="M7.5 12.2L10.3 15L16.5 8.8"
+          stroke="#ffffff"
+          strokeWidth="2.1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span className="font-display text-lg font-bold tracking-tight whitespace-nowrap shrink-0">
+        BriefReady
+      </span>
     </Link>
   );
 }
 
 export function AppHeader({ fullWidth = false }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { pathname } = useLocation();
+
+  const isNavActive = (item) => {
+    if (item.end) return pathname === item.to;
+    if (item.to === ROUTES.DASHBOARD) {
+      return pathname === ROUTES.DASHBOARD || pathname.startsWith('/projects/');
+    }
+    return pathname.startsWith(item.to);
+  };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-ink-200 no-print">
+    <header className="sticky top-0 z-40 bg-ink-50/95 backdrop-blur-sm border-b border-ink-200 no-print">
       <div
         className={`${
           fullWidth ? 'max-w-[1600px]' : 'max-w-6xl'
-        } mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4`}
+        } mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8`}
       >
-        <div className="flex items-center gap-6 min-w-0">
-          <BrandMark />
-          <nav className="hidden md:flex items-center gap-1" aria-label="Primary navigation">
-            {NAV_ITEMS.map((item) => (
+        {/* Zone 1: Single-line Brand Wordmark */}
+        <BrandMark />
+
+        {/* Zone 2: 4 clean single-line text navigation links with sliding indicator */}
+        <nav className="hidden md:flex items-center gap-7" aria-label="Primary navigation">
+          {NAV_ITEMS.map((item) => {
+            const active = isNavActive(item);
+            return (
               <NavLink
                 key={item.to}
                 to={item.to}
-                className={({ isActive }) =>
-                  `px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'bg-ink-100 text-ink-900'
-                      : 'text-ink-600 hover:text-ink-900 hover:bg-ink-50'
-                  }`
-                }
+                end={item.end}
+                className={`relative py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  active ? 'text-ink-900' : 'text-ink-600 hover:text-ink-900'
+                }`}
               >
                 {item.label}
+                {active && (
+                  <motion.span
+                    layoutId="header-nav-indicator"
+                    transition={SPRING_SNAPPY}
+                    className="absolute left-0 right-0 -bottom-[19px] h-[2px] bg-brand-700"
+                  />
+                )}
               </NavLink>
-            ))}
-          </nav>
-        </div>
+            );
+          })}
+        </nav>
 
-        <div className="flex items-center gap-2.5">
-          <div className="hidden lg:block">
-            <ModeBadge compact />
-          </div>
+        {/* Zone 3: Single Primary Action */}
+        <div className="flex items-center gap-3 shrink-0">
           <Link to={ROUTES.NEW_REQUEST} className="hidden sm:inline-flex">
-            <Button variant="primary" size="sm" icon={Plus}>
+            <Button variant="primary" size="sm">
               Review Request
             </Button>
           </Link>
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="md:hidden p-2 rounded-lg text-ink-700 hover:bg-ink-100"
+            className="md:hidden p-2 rounded-lg text-ink-700 hover:bg-ink-100 transition-colors"
             aria-label="Toggle navigation menu"
             aria-expanded={mobileOpen}
           >
@@ -94,36 +110,43 @@ export function AppHeader({ fullWidth = false }) {
         </div>
       </div>
 
-      {mobileOpen && (
-        <div className="md:hidden border-t border-ink-200 bg-white px-4 py-3 space-y-2 animate-fade-in">
-          <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
-            {NAV_ITEMS.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                onClick={() => setMobileOpen(false)}
-                className={({ isActive }) =>
-                  `px-3 py-2 rounded-lg text-sm font-medium ${
-                    isActive
-                      ? 'bg-ink-100 text-ink-900'
-                      : 'text-ink-700 hover:bg-ink-50'
-                  }`
-                }
-              >
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
-          <div className="pt-2 border-t border-ink-100 flex items-center justify-between gap-2">
-            <ModeBadge compact />
-            <Link to={ROUTES.NEW_REQUEST} onClick={() => setMobileOpen(false)}>
-              <Button variant="primary" size="sm" icon={Plus}>
-                Review Request
-              </Button>
-            </Link>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {mobileOpen && (
+          <motion.div
+            key="mobile-drawer"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.24, ease: EASE_EDITORIAL }}
+            className="md:hidden overflow-hidden border-t border-ink-200 bg-white"
+          >
+            <div className="px-4 py-4 space-y-3">
+              <nav className="flex flex-col divide-y divide-ink-100" aria-label="Mobile navigation">
+                {NAV_ITEMS.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    onClick={() => setMobileOpen(false)}
+                    className={({ isActive }) =>
+                      `py-2.5 text-sm font-medium transition-colors ${
+                        isActive ? 'text-brand-700' : 'text-ink-700'
+                      }`
+                    }
+                  >
+                    {item.label}
+                  </NavLink>
+                ))}
+              </nav>
+              <Link to={ROUTES.NEW_REQUEST} onClick={() => setMobileOpen(false)} className="block pt-1">
+                <Button variant="primary" size="sm" className="w-full">
+                  Review Request
+                </Button>
+              </Link>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   );
 }

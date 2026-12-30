@@ -1,4 +1,4 @@
-import { API_ENDPOINTS, APP_CONFIG } from '../constants/config';
+import { API_ENDPOINTS } from '../constants/config';
 import {
   formatBriefAsMarkdown,
   formatBriefAsPlainText,
@@ -21,7 +21,7 @@ function triggerDownload(content, filename, mimeType) {
 /**
  * Brief export service.
  * - Client-side exports (Markdown, TXT, browser Print/Save-as-PDF) work immediately.
- * - Server-side PDF export connects to FastAPI + ReportLab when VITE_USE_MOCK_API=false.
+ * - Server-side PDF export generates a formatted multi-section A4 PDF via PDFKit.
  */
 export const exportService = {
   downloadMarkdown(project) {
@@ -39,15 +39,7 @@ export const exportService = {
   },
 
   async downloadServerPdf(project) {
-    if (APP_CONFIG.useMockApi) {
-      // Honest separation: do not pretend ReportLab ran in frontend-only Demo Mode.
-      return {
-        usedBackend: false,
-        message: 'Server-side ReportLab PDF generation requires the FastAPI backend. Opening print preview to Save as PDF instead.',
-      };
-    }
-
-    const blob = await apiRequest(API_ENDPOINTS.exportPdf(project.id), {
+    const blob = await apiRequest(API_ENDPOINTS.exportPdfDirect, {
       method: 'POST',
       body: project,
       timeoutMs: 30000,

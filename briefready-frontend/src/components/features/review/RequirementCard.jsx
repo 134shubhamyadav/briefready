@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Pencil, Quote, Trash2, Check, X } from 'lucide-react';
-import { REQUIREMENT_CATEGORIES, STATUS_META } from '../../../constants/taxonomy';
+import { AlertTriangle, Pencil, Quote, Trash2, Check, X } from 'lucide-react';
+import { REQUIREMENT_CATEGORIES } from '../../../constants/taxonomy';
 import { StatusBadge } from '../../common/StatusBadge';
 import { Button } from '../../ui/Button';
 
@@ -18,9 +18,8 @@ export function RequirementCard({
     category: requirement.category,
     rationale: requirement.rationale || '',
     quote: requirement.quote || '',
+    conflictQuote: requirement.conflictQuote || '',
   });
-
-  const meta = STATUS_META[requirement.status] || STATUS_META.missing;
 
   const handleSave = () => {
     if (!draft.title.trim()) return;
@@ -30,16 +29,17 @@ export function RequirementCard({
       category: draft.category,
       rationale: draft.rationale.trim(),
       quote: draft.quote.trim() || null,
+      conflictQuote: draft.status === 'conflicting' ? draft.conflictQuote.trim() || null : null,
     });
     setIsEditing(false);
   };
 
   if (isEditing) {
     return (
-      <div className="bg-white border-2 border-brand-300 rounded-xl p-4 space-y-3 shadow-sm">
+      <div className="bg-white border border-brand-400 rounded-xl p-4 space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
-            <label className="block text-[11px] font-medium text-ink-600 mb-1">Status</label>
+            <label className="block text-[11px] font-semibold text-ink-600 mb-1">Status</label>
             <select
               value={draft.status}
               onChange={(e) => setDraft({ ...draft, status: e.target.value })}
@@ -47,11 +47,12 @@ export function RequirementCard({
             >
               <option value="confirmed">Confirmed</option>
               <option value="unclear">Unclear</option>
+              <option value="conflicting">Conflicting</option>
               <option value="missing">Missing</option>
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-medium text-ink-600 mb-1">Category</label>
+            <label className="block text-[11px] font-semibold text-ink-600 mb-1">Category</label>
             <select
               value={draft.category}
               onChange={(e) => setDraft({ ...draft, category: e.target.value })}
@@ -66,7 +67,7 @@ export function RequirementCard({
           </div>
         </div>
         <div>
-          <label className="block text-[11px] font-medium text-ink-600 mb-1">Point Title</label>
+          <label className="block text-[11px] font-semibold text-ink-600 mb-1">Point title</label>
           <input
             type="text"
             value={draft.title}
@@ -75,8 +76,8 @@ export function RequirementCard({
           />
         </div>
         <div>
-          <label className="block text-[11px] font-medium text-ink-600 mb-1">
-            Quoted phrase (optional, exact wording from request)
+          <label className="block text-[11px] font-semibold text-ink-600 mb-1">
+            Quoted phrase (exact wording from request)
           </label>
           <input
             type="text"
@@ -86,8 +87,22 @@ export function RequirementCard({
             placeholder="Exact quote from original request..."
           />
         </div>
+        {draft.status === 'conflicting' && (
+          <div>
+            <label className="block text-[11px] font-semibold text-conflict-text mb-1">
+              Contradicting phrase (exact wording from request)
+            </label>
+            <input
+              type="text"
+              value={draft.conflictQuote}
+              onChange={(e) => setDraft({ ...draft, conflictQuote: e.target.value })}
+              className="w-full px-2.5 py-1.5 text-sm font-mono border border-conflict-border bg-conflict-bg/50 rounded-lg"
+              placeholder="Second quote that conflicts with the first..."
+            />
+          </div>
+        )}
         <div>
-          <label className="block text-[11px] font-medium text-ink-600 mb-1">Why this matters</label>
+          <label className="block text-[11px] font-semibold text-ink-600 mb-1">Why this matters</label>
           <textarea
             rows={2}
             value={draft.rationale}
@@ -110,33 +125,41 @@ export function RequirementCard({
   return (
     <article
       data-card-id={requirement.id}
-      onClick={() => requirement.quote && onSelect?.(requirement.id)}
-      className={`group bg-white border border-ink-200 border-l-4 ${meta.accentBorder} rounded-xl p-4 transition-all ${
-        requirement.quote ? 'cursor-pointer' : ''
+      onClick={() => (requirement.quote || requirement.conflictQuote) && onSelect?.(requirement.id)}
+      className={`group bg-white border rounded-xl p-4 transition-all duration-200 ${
+        requirement.quote || requirement.conflictQuote ? 'cursor-pointer hover:-translate-y-px' : ''
       } ${
         isActive
-          ? 'ring-2 ring-brand-500/35 border-brand-300 shadow-elevated'
-          : 'hover:border-slate-300 shadow-card'
+          ? 'border-brand-700 ring-1 ring-brand-700/30 shadow-card'
+          : 'border-ink-200 hover:border-brand-300'
       }`}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 min-w-0">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs min-w-0">
           <StatusBadge status={requirement.status} size="xs" />
-          <span className="text-[11px] font-medium text-ink-500 bg-ink-100 px-2 py-0.5 rounded-full">
-            {requirement.category}
-          </span>
+          <span className="text-ink-300" aria-hidden="true">·</span>
+          <span className="text-[11px] font-medium text-ink-500">{requirement.category}</span>
         </div>
 
-        <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+        <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity shrink-0">
           <select
             value={requirement.status}
             onClick={(e) => e.stopPropagation()}
-            onChange={(e) => onUpdate?.(requirement.id, { status: e.target.value })}
+            onChange={(e) => {
+              const nextStatus = e.target.value;
+              onUpdate?.(
+                requirement.id,
+                nextStatus === 'conflicting'
+                  ? { status: nextStatus }
+                  : { status: nextStatus, conflictQuote: null }
+              );
+            }}
             aria-label="Change requirement status"
             className="text-[11px] font-medium px-1.5 py-1 rounded border border-ink-200 bg-ink-50 text-ink-700 hover:bg-white cursor-pointer"
           >
             <option value="confirmed">Confirmed</option>
             <option value="unclear">Unclear</option>
+            <option value="conflicting">Conflicting</option>
             <option value="missing">Missing</option>
           </select>
           <button
@@ -149,6 +172,7 @@ export function RequirementCard({
                 category: requirement.category,
                 rationale: requirement.rationale || '',
                 quote: requirement.quote || '',
+                conflictQuote: requirement.conflictQuote || '',
               });
               setIsEditing(true);
             }}
@@ -163,7 +187,7 @@ export function RequirementCard({
               e.stopPropagation();
               onDelete?.(requirement.id);
             }}
-            className="p-1.5 rounded-md text-ink-400 hover:text-rose-700 hover:bg-rose-50"
+            className="p-1.5 rounded-md text-ink-400 hover:text-missing-text hover:bg-missing-bg"
             aria-label="Delete requirement"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -171,21 +195,44 @@ export function RequirementCard({
         </div>
       </div>
 
-      <h3 className="mt-2.5 text-sm font-semibold text-ink-900">{requirement.title}</h3>
+      <h3 className="mt-2 font-display text-[15px] font-semibold text-ink-900">
+        {requirement.title}
+      </h3>
 
-      {requirement.quote && (
-        <blockquote className="mt-2 flex items-start gap-2 px-3 py-2 rounded-lg bg-ink-50 border border-ink-100 text-xs font-mono text-ink-700">
-          <Quote className="w-3.5 h-3.5 text-ink-400 shrink-0 mt-0.5" aria-hidden="true" />
-          <span className="break-words">&ldquo;{requirement.quote}&rdquo;</span>
-        </blockquote>
+      {requirement.status === 'conflicting' && (requirement.quote || requirement.conflictQuote) ? (
+        <div className="mt-2.5 grid grid-cols-1 gap-1.5">
+          {requirement.quote && (
+            <blockquote className="flex items-start gap-2 px-3 py-2 rounded-lg bg-ink-50 text-xs font-mono text-ink-800">
+              <Quote className="w-3.5 h-3.5 text-ink-400 shrink-0 mt-0.5" aria-hidden="true" />
+              <span className="break-words">&ldquo;{requirement.quote}&rdquo;</span>
+            </blockquote>
+          )}
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-conflict-text pl-1">
+            <AlertTriangle className="w-3 h-3" aria-hidden="true" />
+            <span>Conflicts with</span>
+          </div>
+          {requirement.conflictQuote && (
+            <blockquote className="flex items-start gap-2 px-3 py-2 rounded-lg bg-conflict-bg text-xs font-mono text-conflict-text">
+              <Quote className="w-3.5 h-3.5 text-conflict-solid shrink-0 mt-0.5" aria-hidden="true" />
+              <span className="break-words">&ldquo;{requirement.conflictQuote}&rdquo;</span>
+            </blockquote>
+          )}
+        </div>
+      ) : (
+        requirement.quote && (
+          <blockquote className="mt-2.5 flex items-start gap-2 px-3 py-2 rounded-lg bg-ink-50 text-xs font-mono text-ink-700">
+            <Quote className="w-3.5 h-3.5 text-ink-400 shrink-0 mt-0.5" aria-hidden="true" />
+            <span className="break-words">&ldquo;{requirement.quote}&rdquo;</span>
+          </blockquote>
+        )
       )}
 
       {requirement.rationale && (
-        <p className="mt-2 text-xs leading-relaxed text-ink-600">{requirement.rationale}</p>
+        <p className="mt-2.5 text-xs leading-relaxed text-ink-600">{requirement.rationale}</p>
       )}
 
       {!requirement.quote && requirement.status === 'missing' && (
-        <p className="mt-2 text-[11px] font-medium text-rose-700">
+        <p className="mt-2 text-[11px] font-medium text-missing-text">
           No quote available — not stated in the client request.
         </p>
       )}

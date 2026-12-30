@@ -1,9 +1,8 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Copy, Download, FileText, Trash2 } from 'lucide-react';
+import { ArrowRight, Copy, Download, Trash2 } from 'lucide-react';
 import { ROUTES } from '../../../constants/routes';
 import { PROJECT_STATUS_META } from '../../../constants/taxonomy';
 import { formatRelativeTime, getReadinessPercentage, getRequirementSummary } from '../../../utils/formatters';
-import { Badge } from '../../ui/Badge';
 import { ProgressBar } from '../../ui/ProgressBar';
 
 export function ProjectCard({ project, onDuplicate, onDelete }) {
@@ -11,55 +10,56 @@ export function ProjectCard({ project, onDuplicate, onDelete }) {
   const readiness = getReadinessPercentage(project.requirements || [], project.questions || []);
   const openQuestions = (project.questions || []).filter((q) => !q.answer?.trim()).length;
   const statusMeta = PROJECT_STATUS_META[project.status] || PROJECT_STATUS_META.draft;
+  const sourceLabel = String(project.analysisSource || '').startsWith('gemini')
+    ? 'Gemini AI'
+    : project.analysisSource === 'rule-engine'
+    ? 'Rule Engine'
+    : 'Local Brief';
 
   return (
-    <article className="bg-white border border-ink-200 rounded-xl p-5 shadow-card hover:border-slate-300 hover:shadow-elevated transition-all flex flex-col justify-between gap-4">
+    <article className="group bg-white border border-ink-200 rounded-xl p-5 hover:border-brand-300 hover:-translate-y-0.5 hover:shadow-elevated transition-all duration-200 flex flex-col justify-between gap-5">
       <div className="space-y-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 mb-1">
-              <Badge className={statusMeta.badgeClass} size="xs">
-                {statusMeta.label}
-              </Badge>
-              <span className="text-[11px] font-medium uppercase tracking-wide text-ink-400">
-                {project.inputType}
-              </span>
-            </div>
-            <Link
-              to={ROUTES.PROJECT_REVIEW(project.id)}
-              className="text-base font-semibold text-ink-900 hover:text-brand-700 transition-colors line-clamp-1"
-            >
-              {project.title}
-            </Link>
-            <p className="text-xs text-ink-500 mt-0.5 truncate">
-              {project.clientName || 'Client not specified'} · Updated {formatRelativeTime(project.updatedAt)}
-            </p>
-          </div>
-          <div className="w-9 h-9 rounded-lg bg-ink-50 border border-ink-100 flex items-center justify-center text-ink-500 shrink-0">
-            <FileText className="w-4 h-4" aria-hidden="true" />
-          </div>
+        {/* Quiet unboxed metadata line */}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-500">
+          <span className={`font-semibold ${statusMeta.badgeClass}`}>{statusMeta.label}</span>
+          <span aria-hidden="true">·</span>
+          <span className="uppercase tracking-wide font-mono text-[11px]">{project.inputType}</span>
+          <span aria-hidden="true">·</span>
+          <span>{sourceLabel}</span>
+        </div>
+
+        <div>
+          <Link
+            to={ROUTES.PROJECT_REVIEW(project.id)}
+            className="font-display text-lg font-semibold text-ink-900 hover:text-brand-700 transition-colors line-clamp-1 block"
+          >
+            {project.title}
+          </Link>
+          <p className="text-xs text-ink-500 mt-0.5 truncate">
+            {project.clientName || 'Client not specified'} · Updated {formatRelativeTime(project.updatedAt)}
+          </p>
         </div>
 
         <p className="text-xs text-ink-600 line-clamp-2 leading-relaxed">
           &ldquo;{project.sourceText}&rdquo;
         </p>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
-          <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">
-            {summary.confirmed} Confirmed
-          </span>
-          <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
-            {summary.unclear} Unclear
-          </span>
-          <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-800 border border-rose-200">
-            {summary.missing} Missing
-          </span>
+        {/* Unboxed tabular counts */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums">
+          <span className="text-confirmed-text font-medium">{summary.confirmed} confirmed</span>
+          <span className="text-unclear-text font-medium">{summary.unclear} unclear</span>
+          {summary.conflicting > 0 && (
+            <span className="text-conflict-text font-semibold">
+              {summary.conflicting} {summary.conflicting === 1 ? 'conflict' : 'conflicts'}
+            </span>
+          )}
+          <span className="text-missing-text font-medium">{summary.missing} missing</span>
         </div>
 
-        <div className="space-y-1">
+        <div className="space-y-1.5 pt-1">
           <div className="flex items-center justify-between text-[11px] text-ink-500">
             <span>Clarity score</span>
-            <span className="font-semibold text-ink-800">{readiness}%</span>
+            <span className="font-mono font-medium text-ink-900 tabular-nums">{readiness}%</span>
           </div>
           <ProgressBar
             value={readiness}
@@ -69,8 +69,8 @@ export function ProjectCard({ project, onDuplicate, onDelete }) {
         </div>
       </div>
 
-      <div className="pt-3 border-t border-ink-100 flex items-center justify-between gap-2">
-        <span className="text-xs text-ink-500">
+      <div className="pt-3.5 border-t border-ink-100 flex items-center justify-between gap-2">
+        <span className="text-xs text-ink-500 tabular-nums">
           {openQuestions} open {openQuestions === 1 ? 'question' : 'questions'}
         </span>
 
@@ -95,7 +95,7 @@ export function ProjectCard({ project, onDuplicate, onDelete }) {
           <button
             type="button"
             onClick={() => onDelete?.(project)}
-            className="p-1.5 rounded-md text-ink-500 hover:text-rose-700 hover:bg-rose-50"
+            className="p-1.5 rounded-md text-ink-500 hover:text-missing-text hover:bg-missing-bg"
             title="Delete brief"
             aria-label={`Delete ${project.title}`}
           >
@@ -106,7 +106,7 @@ export function ProjectCard({ project, onDuplicate, onDelete }) {
             className="ml-1 inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-800 px-2.5 py-1.5 rounded-lg hover:bg-brand-50 transition-colors"
           >
             Open
-            <ArrowRight className="w-3.5 h-3.5" />
+            <ArrowRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
           </Link>
         </div>
       </div>

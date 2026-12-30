@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, FileCode2, FileText, Printer } from 'lucide-react';
+import { ArrowLeft, Download, FileCode2, FileText, Loader2, Printer } from 'lucide-react';
 import { WorkspaceLayout } from '../layouts/WorkspaceLayout';
 import { useProjects } from '../context/ProjectContext';
 import { useToast } from '../context/ToastContext';
@@ -15,6 +16,7 @@ export function ExportPreviewPage() {
   const { projectId } = useParams();
   const { getProjectById } = useProjects();
   const { showToast } = useToast();
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
   const project = getProjectById(projectId);
 
   if (!project) {
@@ -38,17 +40,15 @@ export function ExportPreviewPage() {
     );
   }
 
-  const handlePdfExport = async () => {
+  const handleDirectPdfDownload = async () => {
+    setIsExportingPdf(true);
     try {
-      const result = await exportService.downloadServerPdf(project);
-      if (!result.usedBackend) {
-        showToast({ message: result.message, type: 'info', duration: 4200 });
-        setTimeout(() => exportService.printAsPdf(), 350);
-      } else {
-        showToast({ message: 'PDF generated via backend and downloaded', type: 'success' });
-      }
+      await exportService.downloadServerPdf(project);
+      showToast({ message: 'PDF brief generated and downloaded', type: 'success' });
     } catch (err) {
-      showToast({ message: err.message || 'Could not export PDF', type: 'error' });
+      showToast({ message: err.message || 'Could not generate PDF', type: 'error' });
+    } finally {
+      setIsExportingPdf(false);
     }
   };
 
@@ -101,8 +101,22 @@ export function ExportPreviewPage() {
             >
               .txt
             </Button>
-            <Button variant="primary" size="sm" icon={Printer} onClick={handlePdfExport}>
-              Print / Save PDF
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={Printer}
+              onClick={() => exportService.printAsPdf()}
+            >
+              Print
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={isExportingPdf}
+              icon={isExportingPdf ? Loader2 : Download}
+              onClick={handleDirectPdfDownload}
+            >
+              {isExportingPdf ? 'Generating...' : 'Download PDF'}
             </Button>
           </div>
         </div>

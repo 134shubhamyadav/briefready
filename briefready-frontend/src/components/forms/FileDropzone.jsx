@@ -44,9 +44,9 @@ export function FileDropzone({ acceptExt = '.pdf,.docx', selectedFile, onFileSel
         }}
         className={`relative flex flex-col items-center justify-center text-center px-6 py-10 rounded-xl border-2 border-dashed cursor-pointer transition-colors ${
           isDragging
-            ? 'border-brand-600 bg-brand-50/60'
+            ? 'border-brand-700 bg-brand-50/60'
             : error
-            ? 'border-rose-300 bg-rose-50/40'
+            ? 'border-missing-border bg-missing-bg/50'
             : 'border-ink-200 bg-ink-50/60 hover:border-brand-300 hover:bg-white'
         }`}
       >
@@ -61,20 +61,15 @@ export function FileDropzone({ acceptExt = '.pdf,.docx', selectedFile, onFileSel
             e.target.value = '';
           }}
         />
-        <div className="w-11 h-11 rounded-xl bg-white border border-ink-200 shadow-sm flex items-center justify-center mb-3 text-ink-600">
+        <div className="w-11 h-11 rounded-xl bg-white border border-ink-200 flex items-center justify-center mb-3 text-ink-600">
           <Upload className="w-5 h-5" aria-hidden="true" />
         </div>
         <p className="text-sm font-medium text-ink-900">
           Drop your PDF or DOCX here, or <span className="text-brand-700 underline underline-offset-2">browse files</span>
         </p>
         <p className="mt-1 text-xs text-ink-500">
-          Accepts {APP_CONFIG.acceptedExtensions.join(', ')} up to {APP_CONFIG.maxUploadMb} MB
+          Accepts {APP_CONFIG.acceptedExtensions.join(', ')} up to {APP_CONFIG.maxUploadMb} MB · Extracted in memory on the server
         </p>
-        {APP_CONFIG.useMockApi && (
-          <p className="mt-2.5 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-full px-2.5 py-0.5">
-            Demo Mode: Loads a realistic extracted preview (PyMuPDF / python-docx run on backend)
-          </p>
-        )}
       </div>
 
       {selectedFile && (
@@ -102,7 +97,7 @@ export function FileDropzone({ acceptExt = '.pdf,.docx', selectedFile, onFileSel
         </div>
       )}
 
-      {error && <p className="text-xs font-medium text-rose-700">{error}</p>}
+      {error && <p className="text-xs font-medium text-missing-text">{error}</p>}
     </div>
   );
 }

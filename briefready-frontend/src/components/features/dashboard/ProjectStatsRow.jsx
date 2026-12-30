@@ -1,6 +1,3 @@
-import { AlertCircle, CheckCircle2, FileText, HelpCircle } from 'lucide-react';
-import { Card } from '../../ui/Card';
-
 export function ProjectStatsRow({ projects = [] }) {
   const totalBriefs = projects.length;
   const totalConfirmed = projects.reduce(
@@ -11,54 +8,33 @@ export function ProjectStatsRow({ projects = [] }) {
     (sum, p) => sum + (p.requirements || []).filter((r) => r.status === 'unclear').length,
     0
   );
+  const totalConflicts = projects.reduce(
+    (sum, p) => sum + (p.requirements || []).filter((r) => r.status === 'conflicting').length,
+    0
+  );
   const openQuestions = projects.reduce(
     (sum, p) => sum + (p.questions || []).filter((q) => !q.answer?.trim()).length,
     0
   );
 
   const stats = [
-    {
-      label: 'Saved Briefs',
-      value: totalBriefs,
-      icon: FileText,
-      tone: 'bg-ink-100 text-ink-700',
-    },
-    {
-      label: 'Confirmed Points',
-      value: totalConfirmed,
-      icon: CheckCircle2,
-      tone: 'bg-emerald-50 text-emerald-700',
-    },
-    {
-      label: 'Flagged Vague Terms',
-      value: totalUnclear,
-      icon: HelpCircle,
-      tone: 'bg-amber-50 text-amber-700',
-    },
-    {
-      label: 'Open Client Questions',
-      value: openQuestions,
-      icon: AlertCircle,
-      tone: 'bg-rose-50 text-rose-700',
-    },
+    { label: 'Saved briefs', value: totalBriefs, tone: 'text-ink-900' },
+    { label: 'Confirmed points', value: totalConfirmed, tone: 'text-confirmed-text' },
+    { label: 'Vague terms', value: totalUnclear, tone: 'text-unclear-text' },
+    { label: 'Conflicts found', value: totalConflicts, tone: 'text-conflict-text' },
+    { label: 'Open questions', value: openQuestions, tone: 'text-missing-text' },
   ];
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-      {stats.map((stat) => {
-        const Icon = stat.icon;
-        return (
-          <Card key={stat.label} padding="p-4" className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-medium text-ink-500">{stat.label}</p>
-              <p className="mt-1 text-2xl font-bold tracking-tight text-ink-900">{stat.value}</p>
-            </div>
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${stat.tone}`}>
-              <Icon className="w-5 h-5" aria-hidden="true" />
-            </div>
-          </Card>
-        );
-      })}
+    <div className="bg-white border border-ink-200 rounded-xl grid grid-cols-2 md:grid-cols-5 divide-y md:divide-y-0 md:divide-x divide-ink-200">
+      {stats.map((stat) => (
+        <div key={stat.label} className="px-5 py-4 space-y-1">
+          <p className="text-xs font-medium text-ink-500">{stat.label}</p>
+          <p className={`font-display text-3xl font-bold tracking-tight tabular-nums ${stat.tone}`}>
+            {stat.value}
+          </p>
+        </div>
+      ))}
     </div>
   );
 }

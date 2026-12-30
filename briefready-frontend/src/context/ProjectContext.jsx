@@ -56,12 +56,6 @@ export function ProjectProvider({ children }) {
     return copy;
   }, []);
 
-  const resetDemoData = useCallback(async () => {
-    const seeded = await projectService.resetDemoData();
-    setProjects(seeded);
-    return seeded;
-  }, []);
-
   const getProjectById = useCallback(
     (id) => projects.find((p) => p.id === id) || null,
     [projects]
@@ -78,7 +72,6 @@ export function ProjectProvider({ children }) {
         updateProject,
         deleteProject,
         duplicateProject,
-        resetDemoData,
         getProjectById,
       }}
     >

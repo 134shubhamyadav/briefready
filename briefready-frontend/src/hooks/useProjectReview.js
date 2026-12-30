@@ -5,7 +5,7 @@ export function useProjectReview(project) {
   return useMemo(() => {
     if (!project) {
       return {
-        summary: { confirmed: 0, unclear: 0, missing: 0, total: 0 },
+        summary: { confirmed: 0, unclear: 0, conflicting: 0, missing: 0, total: 0 },
         readiness: 0,
         openQuestions: 0,
         answeredQuestions: 0,

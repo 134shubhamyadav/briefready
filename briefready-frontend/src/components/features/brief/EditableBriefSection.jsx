@@ -1,12 +1,11 @@
 import { BRIEF_SECTION_LABELS } from '../../../constants/taxonomy';
-import { Badge } from '../../ui/Badge';
 
 export function EditableBriefSection({ brief = {}, onChange }) {
   return (
     <div className="space-y-4">
-      <div className="rounded-xl bg-blue-50/70 border border-blue-200 px-4 py-3 text-xs text-blue-900">
-        <strong>No-Assumption Rule:</strong> Only confirmed details appear here automatically. Unresolved fields stay explicitly marked{' '}
-        <span className="font-mono font-semibold">To be confirmed</span> until you edit them or apply a client answer.
+      <div className="rounded-xl bg-brand-50 border border-brand-200 px-4 py-3 text-xs text-brand-900 leading-relaxed">
+        <strong className="font-semibold">No-Assumption Rule:</strong> Only confirmed details appear here automatically. Unresolved fields remain explicitly marked{' '}
+        <span className="font-mono font-medium">To be confirmed</span> until you edit them or apply a client answer.
       </div>
 
       <div className="space-y-3">
@@ -17,24 +16,22 @@ export function EditableBriefSection({ brief = {}, onChange }) {
           return (
             <div
               key={section.key}
-              className="bg-white border border-ink-200 rounded-xl p-4 shadow-card space-y-2"
+              className="bg-white border border-ink-200 rounded-xl p-4 space-y-2"
             >
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor={`brief-${section.key}`}
-                  className="text-xs font-semibold uppercase tracking-wide text-ink-700"
+                  className="text-xs font-semibold text-ink-800"
                 >
                   {section.label}
                 </label>
-                {isTbc ? (
-                  <Badge className="bg-amber-50 text-amber-800 border-amber-200" size="xs">
-                    To be confirmed
-                  </Badge>
-                ) : (
-                  <Badge className="bg-emerald-50 text-emerald-800 border-emerald-200" size="xs">
-                    Confirmed
-                  </Badge>
-                )}
+                <span
+                  className={`text-[11px] font-semibold ${
+                    isTbc ? 'text-unclear-text' : 'text-confirmed-text'
+                  }`}
+                >
+                  {isTbc ? 'To be confirmed' : 'Confirmed'}
+                </span>
               </div>
               <textarea
                 id={`brief-${section.key}`}
@@ -44,8 +41,8 @@ export function EditableBriefSection({ brief = {}, onChange }) {
                 placeholder="To be confirmed"
                 className={`w-full px-3 py-2 text-sm rounded-lg border resize-y transition-colors leading-relaxed ${
                   isTbc
-                    ? 'border-amber-200 bg-amber-50/30 text-ink-600 italic focus:bg-white focus:text-ink-900 focus:not-italic focus:border-brand-600'
-                    : 'border-ink-200 bg-white text-ink-900 focus:border-brand-600'
+                    ? 'border-unclear-border bg-unclear-bg/40 text-ink-600 italic focus:bg-white focus:text-ink-900 focus:not-italic focus:border-brand-700'
+                    : 'border-ink-200 bg-white text-ink-900 focus:border-brand-700'
                 }`}
               />
             </div>

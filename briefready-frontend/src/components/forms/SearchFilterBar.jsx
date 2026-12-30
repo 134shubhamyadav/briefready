@@ -18,7 +18,7 @@ export function SearchFilterBar({
           value={searchValue}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder={placeholder}
-          className="w-full pl-9 pr-8 py-2 text-sm bg-white border border-ink-200 rounded-lg text-ink-900 placeholder:text-ink-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 transition-colors"
+          className="w-full pl-9 pr-8 py-2 text-sm bg-white border border-ink-200 rounded-lg text-ink-900 placeholder:text-ink-400 focus:border-brand-700 transition-colors"
         />
         {searchValue && (
           <button
@@ -34,7 +34,7 @@ export function SearchFilterBar({
 
       <div className="flex flex-wrap items-center gap-2">
         {filters.length > 0 && (
-          <div className="inline-flex items-center p-0.5 rounded-lg bg-ink-100 border border-ink-200">
+          <div className="inline-flex flex-wrap items-center gap-0.5 p-1 rounded-lg bg-ink-100 max-w-full">
             {filters.map((filter) => {
               const active = activeFilter === filter.value;
               return (
@@ -42,15 +42,15 @@ export function SearchFilterBar({
                   key={filter.value}
                   type="button"
                   onClick={() => onFilterChange(filter.value)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     active
-                      ? 'bg-white text-ink-900 shadow-sm'
+                      ? 'bg-white text-ink-900 shadow-card'
                       : 'text-ink-600 hover:text-ink-900'
                   }`}
                 >
                   {filter.label}
                   {typeof filter.count === 'number' && (
-                    <span className="ml-1 opacity-70">{filter.count}</span>
+                    <span className="ml-1 opacity-70 tabular-nums">{filter.count}</span>
                   )}
                 </button>
               );

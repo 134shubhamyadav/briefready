@@ -10,7 +10,7 @@ export class ApiError extends Error {
 }
 
 /**
- * Centralized HTTP client prepared for future FastAPI integration.
+ * Centralized HTTP client for the BriefReady Express API.
  * Components never call fetch() directly—everything goes through service modules.
  */
 export async function apiRequest(endpoint, options = {}) {
@@ -60,7 +60,7 @@ export async function apiRequest(endpoint, options = {}) {
     }
     if (err instanceof ApiError) throw err;
     throw new ApiError(
-      'Unable to reach the backend API. Switch to Demo Mode or start the FastAPI server.',
+      'Unable to reach the BriefReady server. Please wait a moment and try again.',
       0,
       err
     );
@@ -69,6 +69,3 @@ export async function apiRequest(endpoint, options = {}) {
   }
 }
 
-export function simulateDelay(ms = APP_CONFIG.mockDelayMs) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}

@@ -1,19 +1,31 @@
-import { API_ENDPOINTS, APP_CONFIG } from '../constants/config';
-import { apiRequest, simulateDelay } from './apiClient';
-import { createSeedProjects } from './mockData';
+import { APP_CONFIG } from '../constants/config';
+
+function isLegacyDemoProject(item) {
+  return typeof item?.id === 'string' && item.id.startsWith('proj_seed_');
+}
 
 function readStorage() {
   try {
     const raw = localStorage.getItem(APP_CONFIG.storageKey);
-    if (!raw) {
-      const seeded = createSeedProjects();
-      localStorage.setItem(APP_CONFIG.storageKey, JSON.stringify(seeded));
-      return seeded;
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter((p) => p && !isLegacyDemoProject(p)) : [];
     }
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+
+    // One-time migration from v2: keep only real user-created briefs, drop old seeded demo data
+    const legacyRaw = localStorage.getItem(APP_CONFIG.legacyStorageKey);
+    if (legacyRaw) {
+      const legacyParsed = JSON.parse(legacyRaw);
+      const userOnly = Array.isArray(legacyParsed)
+        ? legacyParsed.filter((p) => p && typeof p.id === 'string' && !isLegacyDemoProject(p))
+        : [];
+      localStorage.setItem(APP_CONFIG.storageKey, JSON.stringify(userOnly));
+      return userOnly;
+    }
+
+    return [];
   } catch {
-    return createSeedProjects();
+    return [];
   }
 }
 
@@ -27,49 +39,27 @@ function writeStorage(projects) {
 
 /**
  * Project persistence layer.
- * Demo Mode uses localStorage to simulate SQLite storage.
- * Production Mode calls FastAPI REST endpoints defined in API_ENDPOINTS.
+ * Starts clean with zero hardcoded/demo data. All briefs persist in browser localStorage.
  */
 export const projectService = {
   async list() {
-    if (!APP_CONFIG.useMockApi) {
-      return apiRequest(API_ENDPOINTS.projects);
-    }
-    await simulateDelay(180);
     const items = readStorage();
     return [...items].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
   },
 
   async getById(id) {
-    if (!APP_CONFIG.useMockApi) {
-      return apiRequest(API_ENDPOINTS.projectById(id));
-    }
-    await simulateDelay(120);
     const items = readStorage();
     return items.find((p) => p.id === id) || null;
   },
 
   async create(project) {
-    if (!APP_CONFIG.useMockApi) {
-      return apiRequest(API_ENDPOINTS.projects, {
-        method: 'POST',
-        body: project,
-      });
-    }
-    await simulateDelay(200);
     const items = readStorage();
-    const updated = [project, ...items];
+    const updated = [project, ...items.filter((p) => p.id !== project.id)];
     writeStorage(updated);
     return project;
   },
 
   async update(id, patch) {
-    if (!APP_CONFIG.useMockApi) {
-      return apiRequest(API_ENDPOINTS.projectById(id), {
-        method: 'PATCH',
-        body: patch,
-      });
-    }
     const items = readStorage();
     const index = items.findIndex((p) => p.id === id);
     if (index === -1) return null;
@@ -85,12 +75,6 @@ export const projectService = {
   },
 
   async remove(id) {
-    if (!APP_CONFIG.useMockApi) {
-      return apiRequest(API_ENDPOINTS.projectById(id), {
-        method: 'DELETE',
-      });
-    }
-    await simulateDelay(140);
     const items = readStorage();
     const nextItems = items.filter((p) => p.id !== id);
     writeStorage(nextItems);
@@ -111,15 +95,5 @@ export const projectService = {
       updatedAt: now,
     };
     return this.create(copy);
-  },
-
-  async resetDemoData() {
-    if (!APP_CONFIG.useMockApi) {
-      throw new Error('Reset is only available in Demo Mode.');
-    }
-    await simulateDelay(200);
-    const seeded = createSeedProjects();
-    writeStorage(seeded);
-    return seeded;
   },
 };

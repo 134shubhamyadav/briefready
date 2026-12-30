@@ -1,52 +1,82 @@
 /**
  * Splits source text into plain and highlighted segments based on verbatim quotes
- * attached to requirements (confirmed or unclear). Handles overlapping ranges cleanly
- * by preferring the active requirement, then unclear, then confirmed.
+ * attached to requirements (confirmed, unclear, or conflicting).
+ * - Matches whole words for single-word terms (so "fast" never slices inside "breakfast").
+ * - Resolves overlaps by priority (active > conflicting > unclear > confirmed), then shorter
+ *   targeted phrase over enclosing sentence so vague terms inside confirmed sentences stay visible.
  */
+function findQuoteRange(sourceText, lowerText, rawQuote) {
+  if (!rawQuote) return null;
+  const trimmed = rawQuote.trim();
+  if (trimmed.length < 2) return null;
+
+  const isSingleWord = /^[a-z0-9-]+$/i.test(trimmed);
+  if (isSingleWord) {
+    const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`\\b${escaped}\\b`, 'i');
+    const match = sourceText.match(regex);
+    if (!match || match.index === undefined) return null;
+    return { start: match.index, end: match.index + match[0].length };
+  }
+
+  const index = lowerText.indexOf(trimmed.toLowerCase());
+  if (index === -1) return null;
+  return { start: index, end: index + trimmed.length };
+}
+
 export function buildHighlightedSegments(text, requirements = [], activeRequirementId = null) {
   if (!text) return [];
 
   const matches = [];
   const lowerText = text.toLowerCase();
 
-  for (const req of requirements) {
-    if (!req.quote || (req.status !== 'confirmed' && req.status !== 'unclear')) continue;
-    const needle = req.quote.trim().toLowerCase();
-    if (needle.length < 2) continue;
-
-    const index = lowerText.indexOf(needle);
-    if (index === -1) continue;
+  const pushQuoteMatch = (req, rawQuote, isSecondary = false) => {
+    const range = findQuoteRange(text, lowerText, rawQuote);
+    if (!range) return;
 
     matches.push({
-      start: index,
-      end: index + needle.length,
+      start: range.start,
+      end: range.end,
       id: req.id,
       status: req.status,
-      label: req.title,
+      label: isSecondary ? `${req.title} (contradicts earlier phrase)` : req.title,
       isActive: req.id === activeRequirementId,
     });
+  };
+
+  for (const req of requirements) {
+    if (req.status !== 'confirmed' && req.status !== 'unclear' && req.status !== 'conflicting') {
+      continue;
+    }
+    pushQuoteMatch(req, req.quote, false);
+    if (req.status === 'conflicting' && req.conflictQuote) {
+      pushQuoteMatch(req, req.conflictQuote, true);
+    }
   }
 
   if (!matches.length) {
     return [{ type: 'text', text }];
   }
 
-  // Sort: active first, then earlier start, then longer match
+  const priorityRank = { conflicting: 3, unclear: 2, confirmed: 1 };
+
+  // Prioritize active > higher urgency > shorter specific phrase > earlier start
   matches.sort((a, b) => {
-    if (a.start !== b.start) return a.start - b.start;
     if (a.isActive !== b.isActive) return a.isActive ? -1 : 1;
-    return b.end - a.end;
+    if (priorityRank[a.status] !== priorityRank[b.status]) {
+      return (priorityRank[b.status] || 0) - (priorityRank[a.status] || 0);
+    }
+    const lenDiff = (a.end - a.start) - (b.end - b.start);
+    if (lenDiff !== 0) return lenDiff;
+    return a.start - b.start;
   });
 
-  // Resolve overlaps so segments remain strictly sequential
+  // Greedily pick non-overlapping intervals
   const resolved = [];
   for (const match of matches) {
-    const prev = resolved[resolved.length - 1];
-    if (!prev || match.start >= prev.end) {
+    const overlaps = resolved.some((kept) => match.start < kept.end && match.end > kept.start);
+    if (!overlaps) {
       resolved.push(match);
-    } else if (match.isActive && !prev.isActive) {
-      // Replace overlapped non-active match with active match
-      resolved[resolved.length - 1] = match;
     }
   }
 

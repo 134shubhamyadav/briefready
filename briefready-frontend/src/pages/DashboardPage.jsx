@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FilePlus2, FolderOpen, RotateCcw } from 'lucide-react';
+import { FilePlus2, FolderOpen } from 'lucide-react';
 import { WorkspaceLayout } from '../layouts/WorkspaceLayout';
 import { useProjects } from '../context/ProjectContext';
 import { useToast } from '../context/ToastContext';
 import { useDebounce } from '../hooks/useDebounce';
 import { ROUTES } from '../constants/routes';
-import { APP_CONFIG } from '../constants/config';
 import { getReadinessPercentage } from '../utils/formatters';
 import { Button } from '../components/ui/Button';
+import { StaggerGrid, StaggerItem } from '../components/ui/MotionPrimitives';
 import { EmptyState } from '../components/common/EmptyState';
 import { ErrorBanner } from '../components/common/ErrorBanner';
 import { ConfirmModal } from '../components/common/ConfirmModal';
@@ -17,7 +17,7 @@ import { ProjectStatsRow } from '../components/features/dashboard/ProjectStatsRo
 import { ProjectCard } from '../components/features/dashboard/ProjectCard';
 
 export function DashboardPage() {
-  const { projects, isLoading, error, loadProjects, deleteProject, duplicateProject, resetDemoData } =
+  const { projects, isLoading, error, loadProjects, deleteProject, duplicateProject } =
     useProjects();
   const { showToast } = useToast();
 
@@ -25,7 +25,6 @@ export function DashboardPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortBy, setSortBy] = useState('updated');
   const [pendingDelete, setPendingDelete] = useState(null);
-  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 
   const debouncedSearch = useDebounce(search, 180);
 
@@ -65,33 +64,20 @@ export function DashboardPage() {
     setPendingDelete(null);
   };
 
-  const handleResetDemo = async () => {
-    await resetDemoData();
-    showToast({ message: 'Sample demo briefs restored', type: 'success' });
-  };
-
   return (
     <WorkspaceLayout>
-      <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-ink-900">Saved Project Briefs</h1>
-            <p className="mt-1 text-sm text-ink-500">
-              Review past client requests, track open questions, and export confirmed briefs.
-              {APP_CONFIG.useMockApi && ' Stored locally in your browser (SQLite-ready API).'}
+      <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-10 space-y-7">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-ink-200 pb-6">
+          <div className="space-y-1">
+            <p className="font-mono text-xs text-brand-700">Workspace</p>
+            <h1 className="font-display text-3xl font-bold tracking-tight text-ink-900">
+              Saved Project Briefs
+            </h1>
+            <p className="text-sm text-ink-500">
+              Review your client requests, track open questions, and export confirmed briefs. Stored locally in your browser.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            {APP_CONFIG.useMockApi && (
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={RotateCcw}
-                onClick={() => setConfirmResetOpen(true)}
-              >
-                Reset demo data
-              </Button>
-            )}
+          <div className="flex items-center gap-2.5 shrink-0">
             <Link to={ROUTES.NEW_REQUEST}>
               <Button variant="primary" size="md" icon={FilePlus2}>
                 New Review
@@ -104,55 +90,57 @@ export function DashboardPage() {
 
         <ProjectStatsRow projects={projects} />
 
-        <SearchFilterBar
-          searchValue={search}
-          onSearchChange={setSearch}
-          placeholder="Search by project title, client, or request wording..."
-          activeFilter={statusFilter}
-          onFilterChange={setStatusFilter}
-          filters={[
-            { value: 'all', label: 'All', count: projects.length },
-            {
-              value: 'awaiting_client',
-              label: 'Awaiting Client',
-              count: projects.filter((p) => p.status === 'awaiting_client').length,
-            },
-            {
-              value: 'ready',
-              label: 'Ready',
-              count: projects.filter((p) => p.status === 'ready').length,
-            },
-            {
-              value: 'draft',
-              label: 'Draft',
-              count: projects.filter((p) => p.status === 'draft').length,
-            },
-          ]}
-          rightSlot={
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              aria-label="Sort briefs"
-              className="px-2.5 py-1.5 text-xs font-medium bg-white border border-ink-200 rounded-lg text-ink-700"
-            >
-              <option value="updated">Sort: Recently updated</option>
-              <option value="readiness">Sort: Highest clarity</option>
-              <option value="title">Sort: Title (A–Z)</option>
-            </select>
-          }
-        />
+        {projects.length > 0 && (
+          <SearchFilterBar
+            searchValue={search}
+            onSearchChange={setSearch}
+            placeholder="Search by project title, client, or request wording..."
+            activeFilter={statusFilter}
+            onFilterChange={setStatusFilter}
+            filters={[
+              { value: 'all', label: 'All', count: projects.length },
+              {
+                value: 'awaiting_client',
+                label: 'Awaiting Client',
+                count: projects.filter((p) => p.status === 'awaiting_client').length,
+              },
+              {
+                value: 'ready',
+                label: 'Ready',
+                count: projects.filter((p) => p.status === 'ready').length,
+              },
+              {
+                value: 'draft',
+                label: 'Draft',
+                count: projects.filter((p) => p.status === 'draft').length,
+              },
+            ]}
+            rightSlot={
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                aria-label="Sort briefs"
+                className="px-3 py-1.5 text-xs font-medium bg-white border border-ink-200 rounded-lg text-ink-700 transition-colors hover:border-ink-300"
+              >
+                <option value="updated">Sort: Recently updated</option>
+                <option value="readiness">Sort: Highest clarity</option>
+                <option value="title">Sort: Title (A–Z)</option>
+              </select>
+            }
+          />
+        )}
 
         {isLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {[1, 2, 3].map((i) => (
               <div
                 key={i}
                 className="h-56 bg-white border border-ink-200 rounded-xl p-5 animate-pulse space-y-3"
               >
-                <div className="h-4 w-24 bg-ink-100 rounded" />
+                <div className="h-3 w-28 bg-ink-100 rounded" />
                 <div className="h-5 w-3/4 bg-ink-100 rounded" />
                 <div className="h-10 w-full bg-ink-100 rounded" />
-                <div className="h-6 w-1/2 bg-ink-100 rounded" />
+                <div className="h-3 w-1/2 bg-ink-100 rounded" />
               </div>
             ))}
           </div>
@@ -162,7 +150,7 @@ export function DashboardPage() {
             title={projects.length === 0 ? 'No saved briefs yet' : 'No matching briefs found'}
             description={
               projects.length === 0
-                ? 'Paste your first client request or upload a document to generate an editable project brief.'
+                ? 'Paste your first client request or upload a PDF or DOCX document to generate an editable, structured brief.'
                 : 'Try adjusting your search keywords or switching the status filter.'
             }
             action={
@@ -186,16 +174,17 @@ export function DashboardPage() {
             }
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <StaggerGrid className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {filteredProjects.map((project) => (
-              <ProjectCard
-                key={project.id}
-                project={project}
-                onDuplicate={handleDuplicate}
-                onDelete={setPendingDelete}
-              />
+              <StaggerItem key={project.id}>
+                <ProjectCard
+                  project={project}
+                  onDuplicate={handleDuplicate}
+                  onDelete={setPendingDelete}
+                />
+              </StaggerItem>
             ))}
-          </div>
+          </StaggerGrid>
         )}
       </div>
 
@@ -206,16 +195,6 @@ export function DashboardPage() {
         title="Delete project brief?"
         description={`"${pendingDelete?.title}" will be permanently removed from your saved briefs.`}
         confirmLabel="Delete brief"
-      />
-
-      <ConfirmModal
-        isOpen={confirmResetOpen}
-        onClose={() => setConfirmResetOpen(false)}
-        onConfirm={handleResetDemo}
-        title="Restore sample briefs?"
-        description="This will replace your current locally stored briefs with the 3 default BriefReady sample requests."
-        confirmLabel="Restore samples"
-        variant="dark"
       />
     </WorkspaceLayout>
   );
