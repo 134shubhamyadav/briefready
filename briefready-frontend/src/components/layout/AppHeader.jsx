@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { to: ROUTES.HOME, label: 'Overview', end: true },
   { to: ROUTES.DASHBOARD, label: 'Briefs' },
   { to: ROUTES.NEW_REQUEST, label: 'New Review' },
+  { to: ROUTES.MODEL_LAB, label: 'Model Lab' },
   { to: ROUTES.WORKFLOW, label: 'How It Works' },
 ];
 

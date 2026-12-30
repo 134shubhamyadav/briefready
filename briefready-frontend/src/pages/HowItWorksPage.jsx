@@ -56,11 +56,11 @@ export function HowItWorksPage() {
     },
     {
       num: '03.',
-      layer: 'Built-in Engine',
-      tech: 'Deterministic server analyzer',
+      layer: 'Built-in Hybrid + ML Engine',
+      tech: 'Rule analyzer · TF-IDF Softmax Regression',
       status: 'Active',
       statusTone: 'text-confirmed-text',
-      detail: 'Works immediately with zero setup. Extracts quoted requirements, detects vague wording and conflicts, applies project templates, and links checklist items.',
+      detail: 'Works immediately with zero setup. Combines deterministic conflict checks with three locally trained ML models (status, category, template) that learn from your corrections.',
     },
     {
       num: '04.',

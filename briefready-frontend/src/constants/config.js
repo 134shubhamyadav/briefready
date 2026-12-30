@@ -41,6 +41,11 @@ export const API_ENDPOINTS = {
   extractOcr: '/inputs/ocr',
   analyzeRequest: '/analysis/run',
   matchReplies: '/analysis/match-replies',
+  mlStatus: '/ml/status',
+  mlTrain: '/ml/train',
+  mlPredict: '/ml/predict',
+  mlPredictTemplate: '/ml/predict-template',
+  mlFeedback: '/ml/feedback',
   exportPdfDirect: '/export/pdf',
   exportDocxDirect: '/export/docx',
 };

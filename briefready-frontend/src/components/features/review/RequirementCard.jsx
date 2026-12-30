@@ -140,6 +140,22 @@ export function RequirementCard({
           <StatusBadge status={requirement.status} size="xs" />
           <span className="text-ink-300" aria-hidden="true">·</span>
           <span className="text-[11px] font-medium text-ink-500">{requirement.category}</span>
+          {typeof requirement.mlConfidence === 'number' && requirement.mlConfidence > 0 && (
+            <>
+              <span className="text-ink-300" aria-hidden="true">·</span>
+              <span
+                className="font-mono text-[10px] text-ink-500 tabular-nums"
+                title={
+                  requirement.mlPredictedStatus && requirement.mlPredictedStatus !== requirement.status
+                    ? `Classifier suggested ${requirement.mlPredictedStatus}`
+                    : 'Local classifier confidence'
+                }
+              >
+                {requirement.mlDetected ? 'ML · ' : ''}
+                {Math.round(requirement.mlConfidence * 100)}%
+              </span>
+            </>
+          )}
         </div>
 
         <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity shrink-0">

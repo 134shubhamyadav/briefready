@@ -97,6 +97,7 @@ export function NewRequestPage() {
   const [submitError, setSubmitError] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisStage, setAnalysisStage] = useState('validate');
+  const [suggestedTemplate, setSuggestedTemplate] = useState(null);
 
   const validation = validateRequestText(sourceText);
   const piiPreview = useMemo(() => redactPiiText(sourceText), [sourceText]);
@@ -117,6 +118,35 @@ export function NewRequestPage() {
       // Ignore storage failure
     }
   }, [inputMode, title, clientName, templateId, sourceText]);
+
+  // Debounced live ML template recommendation as the user types or uploads text
+  useEffect(() => {
+    const clean = sourceText.trim();
+    if (clean.length < 30) {
+      setSuggestedTemplate(null);
+      return undefined;
+    }
+    let active = true;
+    const timer = setTimeout(() => {
+      analysisService
+        .predictTemplate(clean)
+        .then((res) => {
+          if (!active || !res?.templateId) return;
+          if (res.confidence >= 0.42 && res.templateId !== templateId) {
+            setSuggestedTemplate(res);
+          } else {
+            setSuggestedTemplate(null);
+          }
+        })
+        .catch(() => {
+          if (active) setSuggestedTemplate(null);
+        });
+    }, 500);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [sourceText, templateId]);
 
   useEffect(() => {
     let active = true;
@@ -448,9 +478,26 @@ export function NewRequestPage() {
 
                 {/* Project Template Picker */}
                 <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-ink-700">
-                    Project type template
-                  </label>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="block text-xs font-semibold text-ink-700">
+                      Project type template
+                    </label>
+                    {suggestedTemplate && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTemplateId(suggestedTemplate.templateId);
+                          setSuggestedTemplate(null);
+                        }}
+                        className="font-mono text-[11px] text-brand-700 hover:text-brand-900 underline underline-offset-2 transition-colors"
+                      >
+                        Suggested:{' '}
+                        {PROJECT_TEMPLATES.find((t) => t.id === suggestedTemplate.templateId)?.label ||
+                          suggestedTemplate.templateId}{' '}
+                        ({Math.round(suggestedTemplate.confidence * 100)}%) · Apply
+                      </button>
+                    )}
+                  </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
                     {PROJECT_TEMPLATES.map((tpl) => {
                       const active = templateId === tpl.id;

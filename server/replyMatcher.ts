@@ -1,6 +1,7 @@
 import { GoogleGenAI } from '@google/genai';
 import { callGroqJson } from './groq.ts';
 import { getActiveGeminiModel } from './gemini.ts';
+import { buildTfIdfSimilarityMatrix } from './ml/classifier.ts';
 
 export interface OpenQuestionInput {
   id: string;
@@ -12,7 +13,7 @@ export interface MatchedAnswer {
   questionId: string;
   answer: string;
   confidence: 'high' | 'medium' | 'low';
-  method: 'numbered' | 'keyword' | 'ai';
+  method: 'numbered' | 'tfidf' | 'ai';
 }
 
 const STOP_WORDS = new Set([
@@ -27,6 +28,7 @@ function extractKeywords(text: string): Set<string> {
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
+    .map((w) => (w.length > 4 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w))
     .filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
   return new Set(words);
 }
@@ -69,52 +71,75 @@ export function matchRepliesWithRules(
     return matches;
   }
 
-  // 2. Fallback: Split reply into sentences/paragraphs and score keyword overlap
+  // 2. Fallback: Split reply into segments and rank via TF-IDF cosine similarity + domain boosts
   const segments = text
     .split(/\n{1,}|(?<=[.!?])\s+/)
     .map((s) => s.replace(/^[-*•]\s*/, '').trim())
     .filter((s) => s.length >= 4);
 
+  if (segments.length === 0) return [];
+
+  const qTexts = questions.map((q) => `${q.question} ${q.reason || ''}`.trim());
+  const simMatrix = buildTfIdfSimilarityMatrix(qTexts, segments);
+
   const usedSegments = new Set<number>();
   const results: MatchedAnswer[] = [];
 
-  for (const q of questions) {
-    const qKeys = extractKeywords(`${q.question} ${q.reason || ''}`);
-    if (qKeys.size === 0) continue;
-
+  questions.forEach((q, qIdx) => {
+    const qKeys = extractKeywords(qTexts[qIdx]);
     let bestIdx = -1;
     let bestScore = 0;
 
     segments.forEach((seg, segIdx) => {
       if (usedSegments.has(segIdx)) return;
+      const cosine = simMatrix[qIdx]?.[segIdx] || 0;
       const segKeys = extractKeywords(seg);
       let overlap = 0;
       for (const k of qKeys) {
         if (segKeys.has(k)) overlap += 1;
       }
-      // Boost date/currency patterns when question asks about timeline/budget
-      if (/\b(date|deadline|launch|timeline|week|month)\b/i.test(q.question) && /\b(\d{1,2}[/-]\d{1,2}|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|week|month|day)\b/i.test(seg)) {
-        overlap += 2;
+      // Combine TF-IDF cosine similarity with explicit domain cues
+      let score = cosine * 3.5 + overlap * 0.45;
+      if (
+        /\b(date|deadline|launch|timeline|week|month)\b/i.test(q.question) &&
+        /\b(\d{1,2}[/-]\d{1,2}|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|week|month|day)\b/i.test(seg)
+      ) {
+        score += 1.4;
       }
-      if (/\b(budget|cost|price|range)\b/i.test(q.question) && /[\$₹€£]\s?\d|\d+\s*(usd|inr|eur|gbp|k)\b/i.test(seg)) {
-        overlap += 2;
+      if (
+        /\b(budget|cost|price|range)\b/i.test(q.question) &&
+        /[$₹€£]\s?\d|\d+\s*(usd|inr|eur|gbp|k)\b/i.test(seg)
+      ) {
+        score += 1.5;
       }
-      if (overlap > bestScore) {
-        bestScore = overlap;
+      if (
+        /\b(who|owner|provide|supply|copy|assets?|host|domain)\b/i.test(q.question) &&
+        /\b(we will|our team|i will|client|agency|you handle|we handle|in-house)\b/i.test(seg)
+      ) {
+        score += 1.1;
+      }
+      if (
+        /\b(payment|gateway|pay|checkout|currenc|billing)\b/i.test(q.question) &&
+        /\b(stripe|razorpay|paypal|cod|upi|card|payment|payments|gateway|checkout)\b/i.test(seg)
+      ) {
+        score += 1.4;
+      }
+      if (score > bestScore) {
+        bestScore = score;
         bestIdx = segIdx;
       }
     });
 
-    if (bestIdx !== -1 && bestScore >= 2) {
+    if (bestIdx !== -1 && bestScore >= 1.0) {
       usedSegments.add(bestIdx);
       results.push({
         questionId: q.id,
         answer: segments[bestIdx].slice(0, 600),
-        confidence: bestScore >= 3 ? 'high' : 'medium',
-        method: 'keyword',
+        confidence: bestScore >= 2.2 ? 'high' : bestScore >= 1.4 ? 'medium' : 'low',
+        method: 'tfidf',
       });
     }
-  }
+  });
 
   return results;
 }

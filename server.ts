@@ -11,6 +11,15 @@ import { matchRepliesWithAI, matchRepliesWithRules, type OpenQuestionInput } fro
 import { buildBriefPdfBuffer, slugifyFilename, type PdfBrandingOptions } from './server/pdf.ts';
 import { buildBriefDocxBuffer } from './server/docx.ts';
 import { normalizeTemplateId } from './server/templates.ts';
+import {
+  getMlBundle,
+  getMlStatus,
+  predictSentence,
+  predictTemplate,
+  recordMlFeedback,
+  resetMlFeedback,
+  trainAndPersistModels,
+} from './server/ml/engine.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -89,10 +98,19 @@ function extractExportPayload(body: unknown): {
 app.get('/api/health', (_req: Request, res: Response) => {
   const geminiConfigured = Boolean(process.env.GEMINI_API_KEY?.trim());
   const groqConfigured = isGroqConfigured();
+  const ml = getMlBundle();
   res.json({
     status: 'ok',
     defaultMode: 'rules',
     ruleEngineAvailable: true,
+    mlReady: true,
+    mlSummary: {
+      modelVersion: ml.modelVersion,
+      statusAccuracy: ml.statusModel.metrics.accuracy,
+      categoryAccuracy: ml.categoryModel.metrics.accuracy,
+      templateAccuracy: ml.templateModel.metrics.accuracy,
+      feedbackCount: ml.feedbackCount,
+    },
     aiConfigured: geminiConfigured || groqConfigured,
     imageOcrAvailable: geminiConfigured,
     parsers: ['pdf', 'docx', 'txt', 'md', 'eml', 'csv'],
@@ -100,6 +118,102 @@ app.get('/api/health', (_req: Request, res: Response) => {
     docxExport: true,
     maxUploadMb: MAX_UPLOAD_MB,
   });
+});
+
+// ---- Local Machine Learning Endpoints (zero API keys, persisted on server) ----
+app.get('/api/ml/status', (_req: Request, res: Response) => {
+  try {
+    res.json(getMlStatus());
+  } catch (err: unknown) {
+    const typed = err as { message?: string };
+    res.status(500).json({ detail: typed?.message || 'Unable to read ML model status.' });
+  }
+});
+
+app.post('/api/ml/train', (req: Request, res: Response) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    const epochs = body.epochs !== undefined ? Number(body.epochs) : undefined;
+    const learningRate = body.learningRate !== undefined ? Number(body.learningRate) : undefined;
+    const l2 = body.l2 !== undefined ? Number(body.l2) : undefined;
+
+    if (epochs !== undefined && (!Number.isFinite(epochs) || epochs < 10 || epochs > 120)) {
+      res.status(400).json({ detail: 'Epochs must be a number between 10 and 120.' });
+      return;
+    }
+    if (learningRate !== undefined && (!Number.isFinite(learningRate) || learningRate < 0.05 || learningRate > 2.5)) {
+      res.status(400).json({ detail: 'Learning rate must be between 0.05 and 2.5.' });
+      return;
+    }
+    if (l2 !== undefined && (!Number.isFinite(l2) || l2 < 0.00001 || l2 > 0.05)) {
+      res.status(400).json({ detail: 'L2 regularization must be between 0.00001 and 0.05.' });
+      return;
+    }
+
+    trainAndPersistModels({ epochs, learningRate, l2 }, true);
+    res.json(getMlStatus());
+  } catch (err: unknown) {
+    const typed = err as { message?: string };
+    res.status(500).json({ detail: typed?.message || 'Model training failed.' });
+  }
+});
+
+app.post('/api/ml/predict', (req: Request, res: Response) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    const text = typeof body.text === 'string' ? body.text.trim() : '';
+    if (text.length < 4) {
+      res.status(400).json({ detail: 'Enter at least 4 characters to classify.' });
+      return;
+    }
+    const safeText = text.slice(0, 2000);
+    const requirement = predictSentence(safeText);
+    const template = predictTemplate(safeText);
+    res.json({ requirement, template });
+  } catch (err: unknown) {
+    const typed = err as { message?: string };
+    res.status(500).json({ detail: typed?.message || 'Prediction failed.' });
+  }
+});
+
+app.post('/api/ml/predict-template', (req: Request, res: Response) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    const text = typeof body.text === 'string' ? body.text.trim() : '';
+    if (text.length < 15) {
+      res.json({ templateId: 'general', confidence: 0, scores: {}, topSignals: [] });
+      return;
+    }
+    res.json(predictTemplate(text.slice(0, 4000)));
+  } catch (err: unknown) {
+    const typed = err as { message?: string };
+    res.status(500).json({ detail: typed?.message || 'Template detection failed.' });
+  }
+});
+
+app.post('/api/ml/feedback', (req: Request, res: Response) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    const text = typeof body.text === 'string' ? body.text.trim() : '';
+    const status = typeof body.status === 'string' ? body.status.trim() : '';
+    const category = typeof body.category === 'string' ? body.category.trim() : '';
+    const updated = recordMlFeedback({ text, status, category });
+    res.json(updated);
+  } catch (err: unknown) {
+    const typed = err as { status?: number; message?: string };
+    res.status(typed?.status || 500).json({
+      detail: typed?.message || 'Could not save training feedback.',
+    });
+  }
+});
+
+app.delete('/api/ml/feedback', (_req: Request, res: Response) => {
+  try {
+    res.json(resetMlFeedback());
+  } catch (err: unknown) {
+    const typed = err as { message?: string };
+    res.status(500).json({ detail: typed?.message || 'Could not reset training feedback.' });
+  }
 });
 
 // Multi-format document text extraction (in-memory only)

@@ -22,6 +22,7 @@ import { PRIORITY_LEVELS } from '../constants/taxonomy';
 import { getTemplateLabel } from '../constants/templates';
 import { formatBriefAsMarkdown, formatBriefAsPlainText } from '../utils/formatters';
 import { createRevisionSnapshot, getAnalysisSourceLabel } from '../utils/briefInsights';
+import { analysisService } from '../services/analysisService';
 import { Button } from '../components/ui/Button';
 import { ProgressBar } from '../components/ui/ProgressBar';
 import { EASE_EDITORIAL } from '../components/ui/MotionPrimitives';
@@ -266,8 +267,34 @@ export function ReviewWorkspacePage() {
   };
 
   const handleUpdateRequirement = (reqId, patch) => {
+    const previous = project.requirements.find((r) => r.id === reqId);
     const nextReqs = project.requirements.map((r) => (r.id === reqId ? { ...r, ...patch } : r));
     updateProject(project.id, { requirements: nextReqs });
+
+    const labelChanged =
+      previous &&
+      ((patch.status && patch.status !== previous.status) ||
+        (patch.category && patch.category !== previous.category));
+    const trainingText = (patch.quote ?? previous?.quote ?? previous?.title ?? '').trim();
+
+    if (labelChanged && trainingText.length >= 6) {
+      analysisService
+        .submitMlFeedback({
+          text: trainingText.slice(0, 480),
+          status: patch.status || previous.status,
+          category: patch.category || previous.category,
+        })
+        .catch(() => {
+          // Non-blocking feedback learning
+        });
+      showToast({
+        message: 'Requirement updated · classifier learned from your correction',
+        type: 'success',
+        duration: 2400,
+      });
+      return;
+    }
+
     showToast({ message: 'Requirement updated', type: 'success', duration: 2000 });
   };
 

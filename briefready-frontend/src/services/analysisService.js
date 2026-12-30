@@ -64,4 +64,51 @@ export const analysisService = {
       timeoutMs: 30000,
     });
   },
+
+  async getMlStatus() {
+    return apiRequest(API_ENDPOINTS.mlStatus, {
+      method: 'GET',
+      timeoutMs: 10000,
+      retryOnNetworkError: true,
+    });
+  },
+
+  async trainMlModels({ epochs, learningRate, l2 } = {}) {
+    return apiRequest(API_ENDPOINTS.mlTrain, {
+      method: 'POST',
+      body: { epochs, learningRate, l2 },
+      timeoutMs: 25000,
+    });
+  },
+
+  async predictMlText(text) {
+    return apiRequest(API_ENDPOINTS.mlPredict, {
+      method: 'POST',
+      body: { text },
+      timeoutMs: 10000,
+    });
+  },
+
+  async predictTemplate(text) {
+    return apiRequest(API_ENDPOINTS.mlPredictTemplate, {
+      method: 'POST',
+      body: { text },
+      timeoutMs: 8000,
+    });
+  },
+
+  async submitMlFeedback({ text, status, category }) {
+    return apiRequest(API_ENDPOINTS.mlFeedback, {
+      method: 'POST',
+      body: { text, status, category },
+      timeoutMs: 20000,
+    });
+  },
+
+  async resetMlFeedback() {
+    return apiRequest(API_ENDPOINTS.mlFeedback, {
+      method: 'DELETE',
+      timeoutMs: 20000,
+    });
+  },
 };

@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { normalizeTemplateId, PROJECT_TEMPLATE_META } from './templates.ts';
+import { getMlBundle, predictSentence, predictTemplate } from './ml/engine.ts';
 
 export interface RuleAnalysisInput {
   sourceText: string;
@@ -32,6 +33,10 @@ interface RequirementItem {
   conflictQuote?: string | null;
   rationale: string;
   briefField: BriefField | null;
+  mlConfidence?: number;
+  mlPredictedStatus?: string;
+  mlPredictedCategory?: string;
+  mlDetected?: boolean;
 }
 
 interface QuestionItem {
@@ -1008,7 +1013,115 @@ export function analyzeRequestWithRules(input: RuleAnalysisInput) {
     });
   }
 
-  // Prioritize conflicts first, then high -> medium -> low, cap at 10
+  // ML Hybrid Pass: detect high-confidence sentences missed by regex rules (verbatim quotes only)
+  const mlBundle = getMlBundle();
+  const templatePred = predictTemplate(text);
+  const existingQuotesLower = requirements
+    .flatMap((r) => [r.quote, r.conflictQuote])
+    .filter((q): q is string => Boolean(q))
+    .map((q) => q.toLowerCase());
+
+  const candidateSentences = text
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map((s) => s.trim())
+    .filter((s) => {
+      const words = s.split(/\s+/).length;
+      return words >= 5 && words <= 32 && s.length >= 24 && s.length <= 240;
+    });
+
+  let hybridAdditions = 0;
+  for (const sentence of candidateSentences) {
+    if (hybridAdditions >= 3) break;
+    const sentLower = sentence.toLowerCase();
+    const alreadyCovered = existingQuotesLower.some(
+      (q) => q.length >= 6 && (sentLower.includes(q) || q.includes(sentLower))
+    );
+    if (alreadyCovered) continue;
+
+    const pred = predictSentence(sentence);
+    const isHighSignal =
+      (pred.status === 'conflicting' && pred.statusConfidence >= 0.72) ||
+      (pred.status === 'unclear' && pred.statusConfidence >= 0.76) ||
+      (pred.status === 'missing' && pred.statusConfidence >= 0.78) ||
+      (pred.status === 'confirmed' && pred.statusConfidence >= 0.8);
+    if (!isHighSignal) continue;
+
+    const idx = text.toLowerCase().indexOf(sentLower);
+    if (idx === -1) continue;
+    const verbatim = text.slice(idx, idx + sentence.length);
+
+    const catToBriefField: Record<string, BriefField> = {
+      Deliverable: 'scope',
+      Feature: 'features',
+      Constraint: 'constraints',
+      Date: 'timeline',
+      Responsibility: 'contentOwner',
+      Content: 'contentOwner',
+      Technical: 'constraints',
+      'Definition of Done': 'definitionOfDone',
+    };
+
+    const reqId = makeId('req');
+    const shortTitle = `${pred.category}: ${verbatim.split(/\s+/).slice(0, 6).join(' ').replace(/[,:;.]$/, '')}...`;
+    const pct = Math.round(pred.statusConfidence * 100);
+    const signalsText = pred.topSignals.length
+      ? ` Signals: ${pred.topSignals.map((s) => s.term).join(', ')}.`
+      : '';
+
+    requirements.push({
+      id: reqId,
+      status: pred.status,
+      title: shortTitle,
+      category: pred.category,
+      quote: verbatim,
+      conflictQuote: null,
+      rationale: `Flagged by the trained local classifier (${pct}% confidence) as ${pred.status}.${signalsText}`,
+      briefField: catToBriefField[pred.category] || 'overview',
+      mlConfidence: pred.statusConfidence,
+      mlPredictedStatus: pred.status,
+      mlPredictedCategory: pred.category,
+      mlDetected: true,
+    });
+
+    if (pred.status === 'unclear' || pred.status === 'conflicting' || pred.status === 'missing') {
+      const targetBucket = pred.status === 'conflicting' ? conflictQuestions : pred.status === 'missing' ? missingQuestions : unclearQuestions;
+      targetBucket.push({
+        id: makeId('q'),
+        linkedRequirementId: reqId,
+        priority: pred.status === 'conflicting' ? 'high' : 'medium',
+        question: `Could you clarify this statement: "${verbatim}"?`,
+        reason: `ML model flagged ${pred.status} wording (${pct}% confidence).`,
+        answer: '',
+        includeInMessage: pred.status === 'conflicting',
+      });
+    }
+
+    existingQuotesLower.push(sentLower);
+    hybridAdditions += 1;
+  }
+
+  // Score every requirement with the trained ML classifier for transparent confidence display
+  let confidenceSum = 0;
+  let confidenceCount = 0;
+  for (const req of requirements) {
+    if (req.mlConfidence !== undefined) {
+      confidenceSum += req.mlConfidence;
+      confidenceCount += 1;
+      continue;
+    }
+    const sampleText = [req.quote, req.conflictQuote, req.title].filter(Boolean).join(' ').trim();
+    if (!sampleText) continue;
+    const pred = predictSentence(sampleText);
+    req.mlPredictedStatus = pred.status;
+    req.mlPredictedCategory = pred.category;
+    req.mlConfidence = pred.status === req.status
+      ? pred.statusConfidence
+      : Number((pred.statusProbs[req.status] ?? pred.statusConfidence).toFixed(4));
+    confidenceSum += req.mlConfidence;
+    confidenceCount += 1;
+  }
+
+  // Prioritize conflicts first, then high -> medium -> low, cap at 12
   const rankMap: Record<Priority, number> = { high: 1, medium: 2, low: 3 };
   const questions = [...conflictQuestions, ...missingQuestions, ...unclearQuestions]
     .sort((a, b) => rankMap[a.priority] - rankMap[b.priority])
@@ -1086,5 +1199,15 @@ export function analyzeRequestWithRules(input: RuleAnalysisInput) {
     checklist,
     revisions: [],
     analysisSource: 'rule-engine',
+    mlMeta: {
+      modelVersion: mlBundle.modelVersion,
+      detectedTemplate: templatePred.templateId,
+      templateConfidence: templatePred.confidence,
+      avgConfidence: confidenceCount > 0 ? Number((confidenceSum / confidenceCount).toFixed(3)) : 0,
+      hybridAdditions,
+      statusAccuracy: mlBundle.statusModel.metrics.accuracy,
+      categoryAccuracy: mlBundle.categoryModel.metrics.accuracy,
+      templateAccuracy: mlBundle.templateModel.metrics.accuracy,
+    },
   };
 }

@@ -7,6 +7,13 @@ import { extractDocumentText } from '../extract.ts';
 import { redactPiiText } from '../../briefready-frontend/src/utils/piiRedactor.js';
 import { computeRiskInsights, createRevisionSnapshot, computeProjectDiff } from '../../briefready-frontend/src/utils/briefInsights.js';
 import { buildShareClarificationUrl, parseShareClarificationHash } from '../../briefready-frontend/src/utils/shareCodec.js';
+import {
+  getMlStatus,
+  predictSentence,
+  predictTemplate,
+  trainAndPersistModels,
+} from '../ml/engine.ts';
+import { buildTfIdfSimilarityMatrix } from '../ml/classifier.ts';
 
 async function main() {
   let passed = 0;
@@ -165,6 +172,61 @@ async function main() {
     });
     assert.ok(!project.requirements.some((r) => r.title.toLowerCase().includes('payment gateway')));
     assert.equal(project.title, 'Brand Identity & Guidelines');
+  });
+
+  await test('ML models train with strong stratified hold-out accuracy and loss decay', () => {
+    const bundle = trainAndPersistModels({ epochs: 45, learningRate: 0.9, l2: 0.0008 }, true);
+    assert.ok(bundle.statusModel.metrics.accuracy >= 0.75, `status acc too low: ${bundle.statusModel.metrics.accuracy}`);
+    assert.ok(bundle.categoryModel.metrics.accuracy >= 0.6, `category acc too low: ${bundle.categoryModel.metrics.accuracy}`);
+    assert.ok(bundle.templateModel.metrics.accuracy >= 0.75, `template acc too low: ${bundle.templateModel.metrics.accuracy}`);
+    const sCurve = bundle.statusModel.lossCurve;
+    assert.ok(sCurve.length >= 3 && sCurve[sCurve.length - 1].loss < sCurve[0].loss, 'expected loss to decrease');
+  });
+
+  await test('ML predictions classify status, category, and project templates accurately', () => {
+    const statusRes = predictSentence('Total fixed budget is $4,500 USD and launch date is March 15, 2027.');
+    assert.equal(statusRes.status, 'confirmed');
+    assert.ok(statusRes.statusConfidence > 0.45);
+
+    const vagueRes = predictSentence('Make it super modern, sleek, and launch ASAP on a reasonable budget.');
+    assert.equal(vagueRes.status, 'unclear');
+
+    const tplRes = predictTemplate('Online clothing store with shopping cart, size variants, and Stripe checkout.');
+    assert.equal(tplRes.templateId, 'ecommerce');
+
+    const brandRes = predictTemplate('Design a minimalist logo, color palette, and brand guidelines PDF.');
+    assert.equal(brandRes.templateId, 'branding');
+  });
+
+  await test('Rule Engine attaches mlMeta and per-requirement confidence scores', () => {
+    const project = analyzeRequestWithRules({
+      sourceText: 'University capstone faculty reporting portal showing weekly team progress and grading rubric.',
+      templateId: 'capstone',
+    });
+    assert.ok(project.mlMeta, 'expected mlMeta on analyzed project');
+    assert.equal(project.mlMeta.detectedTemplate, 'capstone');
+    assert.ok(project.requirements.some((r) => typeof r.mlConfidence === 'number'));
+    const status = getMlStatus();
+    assert.ok(status.models.status.vocabSize > 100);
+  });
+
+  await test('TF-IDF cosine similarity matches semantic non-numbered client replies', () => {
+    const sim = buildTfIdfSimilarityMatrix(
+      ['Which payment gateway should customers use?'],
+      ['We want to accept payments through Stripe and Razorpay.', 'Our logo uses dark green.']
+    );
+    assert.ok(sim[0][0] > sim[0][1], 'expected payment reply to rank above logo reply');
+
+    const matches = matchRepliesWithRules(
+      'We want to accept payments through Stripe and Razorpay.\nOur team will provide all final copy.',
+      [
+        { id: 'q1', question: 'Which payment gateway should customers use?' },
+        { id: 'q2', question: 'Who will provide the final website copy?' },
+      ]
+    );
+    assert.equal(matches.length, 2);
+    assert.equal(matches[0].method, 'tfidf');
+    assert.match(matches[0].answer, /Stripe/i);
   });
 
   console.log(`\nAll ${passed} BriefReady tests passed.`);
