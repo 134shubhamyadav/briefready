@@ -12,9 +12,9 @@ export function AnalysisProgressStepper({ currentStageId, mode = 'rules' }) {
       ? {
           ...s,
           label:
-            mode === 'gemini'
-              ? 'Extracting explicit requirements with Gemini AI'
-              : 'Extracting explicit requirements with Rule Engine',
+            mode === 'ai'
+              ? 'Extracting explicit requirements with Smart AI'
+              : 'Extracting explicit requirements with Built-in Engine',
         }
       : s
   );

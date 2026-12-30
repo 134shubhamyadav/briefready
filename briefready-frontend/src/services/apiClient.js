@@ -14,9 +14,13 @@ export class ApiError extends Error {
  * Components never call fetch() directly—everything goes through service modules.
  */
 export async function apiRequest(endpoint, options = {}) {
-  const { method = 'GET', body, headers = {}, timeoutMs = 15000 } = options;
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const {
+    method = 'GET',
+    body,
+    headers = {},
+    timeoutMs = 15000,
+    retryOnNetworkError = false,
+  } = options;
 
   const isFormData = body instanceof FormData;
   const finalHeaders = {
@@ -24,48 +28,76 @@ export async function apiRequest(endpoint, options = {}) {
     ...headers,
   };
 
-  try {
-    const response = await fetch(`${APP_CONFIG.apiBaseUrl}${endpoint}`, {
-      method,
-      headers: finalHeaders,
-      body: isFormData ? body : body ? JSON.stringify(body) : undefined,
-      signal: controller.signal,
-    });
+  const maxAttempts = retryOnNetworkError ? 2 : 1;
 
-    if (!response.ok) {
-      let errorPayload = null;
-      try {
-        errorPayload = await response.json();
-      } catch {
-        // Non-JSON error response
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const response = await fetch(`${APP_CONFIG.apiBaseUrl}${endpoint}`, {
+        method,
+        headers: finalHeaders,
+        body: isFormData ? body : body ? JSON.stringify(body) : undefined,
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        let errorPayload = null;
+        try {
+          errorPayload = await response.json();
+        } catch {
+          // Non-JSON error response
+        }
+        throw new ApiError(
+          errorPayload?.detail || errorPayload?.message || `Request failed (${response.status})`,
+          response.status,
+          errorPayload
+        );
       }
-      throw new ApiError(
-        errorPayload?.detail || errorPayload?.message || `Request failed (${response.status})`,
-        response.status,
-        errorPayload
-      );
-    }
 
-    const contentType = response.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
-      return await response.json();
+      const contentType = (response.headers.get('content-type') || '').toLowerCase();
+      const wantsBlob =
+        options.responseType === 'blob' ||
+        contentType.includes('application/pdf') ||
+        contentType.includes('officedocument') ||
+        contentType.includes('application/zip') ||
+        contentType.includes('application/octet-stream');
+
+      if (contentType.includes('application/json')) {
+        try {
+          return await response.json();
+        } catch (parseErr) {
+          throw new ApiError(
+            'Received an unreadable response from the BriefReady server. Please try again.',
+            response.status,
+            parseErr
+          );
+        }
+      }
+      if (wantsBlob) {
+        return await response.blob();
+      }
+      return await response.text();
+    } catch (err) {
+      if (err.name === 'AbortError') {
+        throw new ApiError('Request timed out. Please verify the backend server is running.', 408);
+      }
+      if (err instanceof ApiError) throw err;
+
+      if (attempt < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, 450));
+        continue;
+      }
+
+      throw new ApiError(
+        'Unable to reach the BriefReady server. Please wait a moment and try again.',
+        0,
+        err
+      );
+    } finally {
+      clearTimeout(timeoutId);
     }
-    if (contentType.includes('application/pdf')) {
-      return await response.blob();
-    }
-    return await response.text();
-  } catch (err) {
-    if (err.name === 'AbortError') {
-      throw new ApiError('Request timed out. Please verify the backend server is running.', 408);
-    }
-    if (err instanceof ApiError) throw err;
-    throw new ApiError(
-      'Unable to reach the BriefReady server. Please wait a moment and try again.',
-      0,
-      err
-    );
-  } finally {
-    clearTimeout(timeoutId);
   }
 }
 

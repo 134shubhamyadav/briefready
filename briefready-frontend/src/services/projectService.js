@@ -4,6 +4,16 @@ function isLegacyDemoProject(item) {
   return typeof item?.id === 'string' && item.id.startsWith('proj_seed_');
 }
 
+function isValidProjectShape(item) {
+  return Boolean(
+    item &&
+      typeof item === 'object' &&
+      typeof item.id === 'string' &&
+      typeof item.title === 'string' &&
+      typeof item.sourceText === 'string'
+  );
+}
+
 function readStorage() {
   try {
     const raw = localStorage.getItem(APP_CONFIG.storageKey);
@@ -12,7 +22,6 @@ function readStorage() {
       return Array.isArray(parsed) ? parsed.filter((p) => p && !isLegacyDemoProject(p)) : [];
     }
 
-    // One-time migration from v2: keep only real user-created briefs, drop old seeded demo data
     const legacyRaw = localStorage.getItem(APP_CONFIG.legacyStorageKey);
     if (legacyRaw) {
       const legacyParsed = JSON.parse(legacyRaw);
@@ -38,8 +47,7 @@ function writeStorage(projects) {
 }
 
 /**
- * Project persistence layer.
- * Starts clean with zero hardcoded/demo data. All briefs persist in browser localStorage.
+ * Project persistence layer backed by browser localStorage with backup/restore and bulk actions.
  */
 export const projectService = {
   async list() {
@@ -81,6 +89,46 @@ export const projectService = {
     return { deleted: true, id };
   },
 
+  async bulkUpdate(ids, patch) {
+    const idSet = new Set(ids);
+    const items = readStorage();
+    const now = new Date().toISOString();
+    const nextItems = items.map((item) =>
+      idSet.has(item.id) ? { ...item, ...patch, updatedAt: now } : item
+    );
+    writeStorage(nextItems);
+    return nextItems.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+  },
+
+  async bulkRemove(ids) {
+    const idSet = new Set(ids);
+    const items = readStorage();
+    const nextItems = items.filter((item) => !idSet.has(item.id));
+    writeStorage(nextItems);
+    return nextItems.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+  },
+
+  async importBackup(incomingProjects) {
+    const existing = readStorage();
+    const map = new Map(existing.map((p) => [p.id, p]));
+    let importedCount = 0;
+
+    for (const candidate of incomingProjects) {
+      if (!isValidProjectShape(candidate) || isLegacyDemoProject(candidate)) continue;
+      map.set(candidate.id, {
+        ...candidate,
+        archived: Boolean(candidate.archived),
+        revisions: Array.isArray(candidate.revisions) ? candidate.revisions : [],
+        updatedAt: candidate.updatedAt || new Date().toISOString(),
+      });
+      importedCount += 1;
+    }
+
+    const merged = [...map.values()].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+    writeStorage(merged);
+    return { importedCount, projects: merged };
+  },
+
   async duplicate(id) {
     const items = await this.list();
     const original = items.find((p) => p.id === id);
@@ -91,6 +139,7 @@ export const projectService = {
       id: `proj_${Math.random().toString(36).slice(2, 9)}`,
       title: `${original.title} (Copy)`,
       status: 'draft',
+      archived: false,
       createdAt: now,
       updatedAt: now,
     };

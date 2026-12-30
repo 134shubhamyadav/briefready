@@ -3,26 +3,54 @@ import { FileText, Upload, X } from 'lucide-react';
 import { APP_CONFIG } from '../../constants/config';
 import { validateUploadFile } from '../../utils/validators';
 
-export function FileDropzone({ acceptExt = '.pdf,.docx', selectedFile, onFileSelect, onClear, error, setError }) {
+export function FileDropzone({
+  acceptExt = APP_CONFIG.acceptedExtensions.join(','),
+  multiple = false,
+  uploadedFiles = [],
+  selectedFile = null,
+  onFileSelect,
+  onFilesSelect,
+  onClear,
+  onRemoveFile,
+  error,
+  setError,
+  hintText,
+}) {
   const inputRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
 
-  const handleCandidate = (file) => {
-    const result = validateUploadFile(file);
-    if (!result.isValid) {
-      setError?.(result.error);
-      return;
+  const handleCandidates = (fileList) => {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+
+    const validPairs = [];
+    for (const file of files) {
+      const result = validateUploadFile(file);
+      if (!result.isValid) {
+        setError?.(result.error);
+        if (!multiple) return;
+      } else {
+        validPairs.push({ file, fileType: result.fileType });
+      }
     }
+
+    if (!validPairs.length) return;
     setError?.(null);
-    onFileSelect(file, result.fileType);
+
+    if (onFilesSelect) {
+      onFilesSelect(validPairs);
+    } else if (onFileSelect) {
+      onFileSelect(validPairs[0].file, validPairs[0].fileType);
+    }
   };
 
   const handleDrop = (e) => {
     e.preventDefault();
     setIsDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) handleCandidate(file);
+    handleCandidates(e.dataTransfer.files);
   };
+
+  const displayFiles = uploadedFiles.length > 0 ? uploadedFiles : selectedFile ? [selectedFile] : [];
 
   return (
     <div className="space-y-2.5">
@@ -42,7 +70,7 @@ export function FileDropzone({ acceptExt = '.pdf,.docx', selectedFile, onFileSel
             inputRef.current?.click();
           }
         }}
-        className={`relative flex flex-col items-center justify-center text-center px-6 py-10 rounded-xl border-2 border-dashed cursor-pointer transition-colors ${
+        className={`relative flex flex-col items-center justify-center text-center px-6 py-9 rounded-xl border-2 border-dashed cursor-pointer transition-colors ${
           isDragging
             ? 'border-brand-700 bg-brand-50/60'
             : error
@@ -53,11 +81,11 @@ export function FileDropzone({ acceptExt = '.pdf,.docx', selectedFile, onFileSel
         <input
           ref={inputRef}
           type="file"
+          multiple={multiple}
           accept={acceptExt}
           className="hidden"
           onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) handleCandidate(file);
+            handleCandidates(e.target.files);
             e.target.value = '';
           }}
         />
@@ -65,35 +93,43 @@ export function FileDropzone({ acceptExt = '.pdf,.docx', selectedFile, onFileSel
           <Upload className="w-5 h-5" aria-hidden="true" />
         </div>
         <p className="text-sm font-medium text-ink-900">
-          Drop your PDF or DOCX here, or <span className="text-brand-700 underline underline-offset-2">browse files</span>
+          Drop {multiple ? 'one or more files' : 'your file'} here, or{' '}
+          <span className="text-brand-700 underline underline-offset-2">browse files</span>
         </p>
         <p className="mt-1 text-xs text-ink-500">
-          Accepts {APP_CONFIG.acceptedExtensions.join(', ')} up to {APP_CONFIG.maxUploadMb} MB · Extracted in memory on the server
+          {hintText ||
+            `Accepts .pdf, .docx, .txt, .md, .eml, .csv & screenshots up to ${APP_CONFIG.maxUploadMb} MB · Processed in memory`}
         </p>
       </div>
 
-      {selectedFile && (
-        <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg bg-white border border-ink-200">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <FileText className="w-4 h-4 text-brand-700 shrink-0" />
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-ink-900 truncate">{selectedFile.name}</p>
-              <p className="text-xs text-ink-500">
-                {(selectedFile.size / 1024).toFixed(1)} KB
-              </p>
+      {displayFiles.length > 0 && (
+        <div className="space-y-1.5">
+          {displayFiles.map((file, idx) => (
+            <div
+              key={`${file.name}-${idx}`}
+              className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-lg bg-white border border-ink-200"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <FileText className="w-4 h-4 text-brand-700 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-ink-900 truncate">{file.name}</p>
+                  <p className="text-xs text-ink-500">{(file.size / 1024).toFixed(1)} KB</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (onRemoveFile) onRemoveFile(idx);
+                  else onClear?.();
+                }}
+                className="p-1.5 rounded-md text-ink-400 hover:text-ink-700 hover:bg-ink-100"
+                aria-label={`Remove ${file.name}`}
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-          </div>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onClear?.();
-            }}
-            className="p-1.5 rounded-md text-ink-400 hover:text-ink-700 hover:bg-ink-100"
-            aria-label="Remove uploaded file"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          ))}
         </div>
       )}
 

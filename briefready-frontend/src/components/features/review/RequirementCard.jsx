@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, Pencil, Quote, Trash2, Check, X } from 'lucide-react';
+import { AlertTriangle, HelpCircle, Pencil, Quote, Trash2, Check, X } from 'lucide-react';
 import { REQUIREMENT_CATEGORIES } from '../../../constants/taxonomy';
 import { StatusBadge } from '../../common/StatusBadge';
 import { Button } from '../../ui/Button';
@@ -10,6 +10,7 @@ export function RequirementCard({
   onSelect,
   onUpdate,
   onDelete,
+  onAskQuestion,
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState({
@@ -231,10 +232,25 @@ export function RequirementCard({
         <p className="mt-2.5 text-xs leading-relaxed text-ink-600">{requirement.rationale}</p>
       )}
 
-      {!requirement.quote && requirement.status === 'missing' && (
-        <p className="mt-2 text-[11px] font-medium text-missing-text">
-          No quote available — not stated in the client request.
-        </p>
+      {(requirement.status !== 'confirmed' && onAskQuestion) && (
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-ink-100">
+          <span className="text-[11px] text-ink-500">
+            {!requirement.quote && requirement.status === 'missing'
+              ? 'Not stated in the client request.'
+              : 'Needs client confirmation.'}
+          </span>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onAskQuestion(requirement);
+            }}
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 hover:text-brand-800 transition-colors"
+          >
+            <HelpCircle className="w-3 h-3" aria-hidden="true" />
+            Ask client
+          </button>
+        </div>
       )}
     </article>
   );

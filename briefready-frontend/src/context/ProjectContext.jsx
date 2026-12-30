@@ -48,6 +48,24 @@ export function ProjectProvider({ children }) {
     setProjects((prev) => prev.filter((p) => p.id !== id));
   }, []);
 
+  const bulkUpdate = useCallback(async (ids, patch) => {
+    const nextList = await projectService.bulkUpdate(ids, patch);
+    setProjects(nextList);
+    return nextList;
+  }, []);
+
+  const bulkRemove = useCallback(async (ids) => {
+    const nextList = await projectService.bulkRemove(ids);
+    setProjects(nextList);
+    return nextList;
+  }, []);
+
+  const importBackup = useCallback(async (incomingProjects) => {
+    const res = await projectService.importBackup(incomingProjects);
+    setProjects(res.projects);
+    return res.importedCount;
+  }, []);
+
   const duplicateProject = useCallback(async (id) => {
     const copy = await projectService.duplicate(id);
     if (copy) {
@@ -71,6 +89,9 @@ export function ProjectProvider({ children }) {
         addProject,
         updateProject,
         deleteProject,
+        bulkUpdate,
+        bulkRemove,
+        importBackup,
         duplicateProject,
         getProjectById,
       }}

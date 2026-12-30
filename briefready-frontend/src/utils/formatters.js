@@ -47,6 +47,42 @@ export function formatQuestionsForClient(questions = [], projectTitle = 'your pr
   ].join('\n');
 }
 
+export function formatQuestionsForWhatsApp(questions = [], projectTitle = 'your project') {
+  const included = (Array.isArray(questions) ? questions : [])
+    .filter((q) => q.includeInMessage !== false && !q.answer?.trim())
+    .sort((a, b) => (PRIORITY_LEVELS[a.priority]?.rank || 9) - (PRIORITY_LEVELS[b.priority]?.rank || 9));
+
+  if (included.length === 0) {
+    return `Hi! All key questions for *${projectTitle}* are confirmed. I'll share the next update shortly.`;
+  }
+
+  return [
+    `Hi! Quick clarification for *${projectTitle}* before we start:`,
+    ``,
+    ...included.map((q, idx) => `${idx + 1}. ${q.question}`),
+    ``,
+    `Reply with the numbers (e.g. 1. ..., 2. ...) and I'll lock in the final brief!`,
+  ].join('\n');
+}
+
+export function formatQuestionsForSlack(questions = [], projectTitle = 'your project') {
+  const included = (Array.isArray(questions) ? questions : [])
+    .filter((q) => q.includeInMessage !== false && !q.answer?.trim())
+    .sort((a, b) => (PRIORITY_LEVELS[a.priority]?.rank || 9) - (PRIORITY_LEVELS[b.priority]?.rank || 9));
+
+  if (included.length === 0) {
+    return `*${projectTitle}* — all clarification questions are resolved :white_check_mark:`;
+  }
+
+  return [
+    `*Clarifications needed — ${projectTitle}*`,
+    ...included.map(
+      (q, idx) => `${idx + 1}. *[${(PRIORITY_LEVELS[q.priority]?.label || 'Medium').toUpperCase()}]* ${q.question}`
+    ),
+    `_Reply in thread with numbers so we can finalize the brief._`,
+  ].join('\n');
+}
+
 export function formatBriefAsMarkdown(project) {
   if (!project) return '';
   const brief = project.brief || {};
@@ -118,7 +154,7 @@ export function formatBriefAsMarkdown(project) {
     ``,
     `> "${(project.sourceText || '').trim().replace(/\n+/g, ' ')}"`,
     ``,
-    `Generated with BriefReady — unresolved items remain marked "To be confirmed" until explicitly approved.`,
+    `Unresolved items remain marked "To be confirmed" until explicitly approved.`,
   ].join('\n');
 }
 
@@ -179,7 +215,7 @@ export function formatBriefAsPlainText(project) {
     questionsText,
     ``,
     `--------------------------------------------------`,
-    `Prepared with BriefReady. Unresolved items are marked "To be confirmed".`,
+    `Unresolved items are marked "To be confirmed".`,
   ].join('\n');
 }
 

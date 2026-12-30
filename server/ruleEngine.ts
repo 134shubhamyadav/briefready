@@ -1,11 +1,13 @@
 import crypto from 'node:crypto';
+import { normalizeTemplateId, PROJECT_TEMPLATE_META } from './templates.ts';
 
 export interface RuleAnalysisInput {
   sourceText: string;
   title?: string;
   clientName?: string;
-  inputType?: 'text' | 'pdf' | 'docx';
+  inputType?: string;
   fileName?: string | null;
+  templateId?: string;
 }
 
 type RequirementStatus = 'confirmed' | 'unclear' | 'conflicting' | 'missing';
@@ -75,14 +77,38 @@ function inferProjectTitle(sourceText: string): string {
   if (lower.includes('clothing') && (lower.includes('website') || lower.includes('store') || lower.includes('buy'))) {
     return 'Clothing Store Website';
   }
-  if (lower.includes('e-commerce') || lower.includes('online store') || lower.includes('shop') || lower.includes('buy products')) {
+  if (lower.includes('capstone') || lower.includes('thesis') || lower.includes('faculty reporting')) {
+    return 'University Capstone Brief';
+  }
+  if (lower.includes('brand') && (lower.includes('logo') || lower.includes('identity') || lower.includes('style guide'))) {
+    return 'Brand Identity & Guidelines';
+  }
+  if (lower.includes('logo')) {
+    return 'Logo & Visual Identity';
+  }
+  if (lower.includes('e-commerce') || lower.includes('online store') || lower.includes('buy products') || lower.includes('sell online')) {
     return 'E-Commerce Storefront Build';
   }
   if (lower.includes('booking') || lower.includes('appointment')) {
     return 'Online Booking Website';
   }
+  if (lower.includes('restaurant') || lower.includes('cafe') || lower.includes('menu')) {
+    return 'Restaurant Website Build';
+  }
+  if (lower.includes('clinic') || lower.includes('dental') || lower.includes('hospital')) {
+    return 'Healthcare Practice Website';
+  }
   if (lower.includes('portfolio')) {
     return 'Portfolio Website Redesign';
+  }
+  if (lower.includes('crm')) {
+    return 'CRM Platform Build';
+  }
+  if (lower.includes('lms') || lower.includes('online course') || lower.includes('learning platform')) {
+    return 'Learning Platform MVP';
+  }
+  if (lower.includes('saas')) {
+    return 'SaaS Web Application';
   }
   if (lower.includes('dashboard') || lower.includes('admin portal')) {
     return 'Analytics Dashboard App';
@@ -90,8 +116,14 @@ function inferProjectTitle(sourceText: string): string {
   if (lower.includes('mobile app') || lower.includes('ios') || lower.includes('android')) {
     return 'Mobile App MVP';
   }
+  if (lower.includes('newsletter')) {
+    return 'Newsletter & Email Funnel';
+  }
   if (lower.includes('landing page')) {
     return 'Marketing Landing Page';
+  }
+  if (lower.includes('redesign')) {
+    return 'Digital Product Redesign';
   }
   if (lower.includes('website') || lower.includes('web site')) {
     return 'Business Website Build';
@@ -233,6 +265,62 @@ const VAGUE_TERMS: Array<{
     priority: 'low',
     category: 'Constraint',
   },
+  {
+    term: 'trendy',
+    reason: 'Fast-changing aesthetic term that means different things to different audiences.',
+    question: 'Which current brands or sites capture the "trendy" direction you want without aging too quickly?',
+    priority: 'medium',
+    category: 'Constraint',
+  },
+  {
+    term: 'seamless',
+    reason: 'Broad experience claim without naming specific integrations or error-handling needs.',
+    question: 'Which exact steps or third-party tools need to connect smoothly for the workflow to feel seamless?',
+    priority: 'medium',
+    category: 'Technical',
+  },
+  {
+    term: 'robust',
+    reason: 'General reliability word with no uptime, security, or load targets specified.',
+    question: 'Are there specific uptime, backup, or security benchmarks this product needs to meet at launch?',
+    priority: 'low',
+    category: 'Technical',
+  },
+  {
+    term: 'flexible',
+    reason: 'Open-ended requirement that can silently double engineering complexity.',
+    question: 'Which specific items (layouts, pricing tiers, workflows, or content) need to be editable or configurable later?',
+    priority: 'medium',
+    category: 'Feature',
+  },
+  {
+    term: 'cheap',
+    reason: 'Signals cost sensitivity without stating an actual budget ceiling or trade-off priority.',
+    question: 'What is your maximum budget for version 1, and which features can wait until a later phase?',
+    priority: 'high',
+    category: 'Constraint',
+  },
+  {
+    term: 'soonest',
+    reason: 'Urgent wording without a calendar target or milestone plan.',
+    question: 'What specific calendar date do you need the first review and final launch ready?',
+    priority: 'high',
+    category: 'Date',
+  },
+  {
+    term: 'etc',
+    reason: 'Open-ended list placeholder leaves additional pages or features undefined.',
+    question: 'Could you list every item implied by "etc." so nothing important is left out of scope?',
+    priority: 'medium',
+    category: 'Deliverable',
+  },
+  {
+    term: 'everything',
+    reason: 'Unbounded scope phrase with no clear inclusion or exclusion boundaries.',
+    question: 'Which exact deliverables are included in Phase 1, and what is explicitly out of scope?',
+    priority: 'high',
+    category: 'Deliverable',
+  },
 ];
 
 const DELIVERABLE_RULES: Array<{
@@ -354,6 +442,69 @@ const DELIVERABLE_RULES: Array<{
     rationale: 'Back-office management tooling explicitly requested.',
     briefField: 'features',
   },
+  {
+    pattern: /[^.!?\n]*\b(blog|articles?|news\s+section|editorial\s+posts?)\b[^.!?\n]*/i,
+    title: 'Blog / content publishing section',
+    category: 'Feature',
+    rationale: 'Ongoing publishing requires CMS authoring, categories, and media workflow decisions.',
+    briefField: 'features',
+  },
+  {
+    pattern: /[^.!?\n]*\b(newsletter|email\s+marketing|mailchimp|convertkit|klaviyo|email\s+signup)\b[^.!?\n]*/i,
+    title: 'Newsletter / email marketing integration',
+    category: 'Feature',
+    rationale: 'Lead capture and email platform connection explicitly requested.',
+    briefField: 'features',
+  },
+  {
+    pattern: /[^.!?\n]*\b(live\s+chat|chatbot|whatsapp\s+(?:button|chat|widget)|intercom|zendesk)\b[^.!?\n]*/i,
+    title: 'Live chat or support widget',
+    category: 'Feature',
+    rationale: 'Direct customer messaging channel explicitly requested.',
+    briefField: 'features',
+  },
+  {
+    pattern: /[^.!?\n]*\b(api\s+integration|webhook|rest\s+api|graphql|third[- ]party\s+integration|zapier|crm\s+sync)\b[^.!?\n]*/i,
+    title: 'API / third-party integration',
+    category: 'Technical',
+    rationale: 'External system integration requires credentials, schemas, and error handling.',
+    briefField: 'features',
+  },
+  {
+    pattern: /[^.!?\n]*\b(wcag|accessibility|screen[- ]reader|a11y|ada\s+compliant)\b[^.!?\n]*/i,
+    title: 'Accessibility compliance requirement',
+    category: 'Technical',
+    rationale: 'Accessibility standards were explicitly requested in the project scope.',
+    briefField: 'constraints',
+  },
+  {
+    pattern: /[^.!?\n]*\b(search\s+(?:bar|feature|functionality)|filter(?:ing|s)?|sort(?:ing)?)\b[^.!?\n]*/i,
+    title: 'Search & filtering capability',
+    category: 'Feature',
+    rationale: 'Interactive discovery tools requested for content or catalog browsing.',
+    briefField: 'features',
+  },
+  {
+    pattern: /[^.!?\n]*\b(notifications?|push\s+alerts?|sms\s+alerts?|email\s+alerts?)\b[^.!?\n]*/i,
+    title: 'Automated notifications / alerts',
+    category: 'Feature',
+    rationale: 'Transactional email, SMS, or push alerts explicitly mentioned.',
+    briefField: 'features',
+  },
+  {
+    pattern: /[^.!?\n]*\b(subscriptions?|recurring\s+billing|saas\s+billing|pricing\s+tiers?)\b[^.!?\n]*/i,
+    title: 'Subscription / recurring billing',
+    category: 'Feature',
+    rationale: 'Recurring billing requires plan rules, trials, upgrades, and cancellation handling.',
+    briefField: 'features',
+  },
+  {
+    pattern: /[^.!?\n]*\b(dark\s+mode|light\s+and\s+dark\s+theme)\b[^.!?\n]*/i,
+    title: 'Dark mode theme support',
+    category: 'Feature',
+    rationale: 'Dual color theme explicitly requested.',
+    briefField: 'features',
+  },
 ];
 
 const CONFLICT_RULES: Array<{
@@ -410,6 +561,24 @@ const CONFLICT_RULES: Array<{
     question: 'Do users need accounts/login for this release, or should it remain fully public with no sign-in?',
     briefField: 'features',
   },
+  {
+    first: /no\s+paid\s+tools|zero\s+cost|100%\s+free|free\s+tools\s+only/i,
+    second: /stripe|shopify|intercom|sms\s+alerts?|paid\s+api|custom\s+domain|enterprise\s+sla/i,
+    title: 'Zero-cost tooling vs. paid services',
+    category: 'Constraint',
+    rationale: 'Payment processors, SMS alerts, proprietary platforms, or SLAs carry ongoing fees.',
+    question: 'Are you open to minimal third-party service fees (like domain, SMS, or transaction charges), or should we swap to strictly free options?',
+    briefField: 'constraints',
+  },
+  {
+    first: /\b(minimalist|ultra[- ]simple|very\s+simple)\b/i,
+    second: /marketplace|full\s+e-commerce\s+store|lots?\s+of\s+animations?|heavy\s+animations?|admin\s+dashboard/i,
+    title: 'Minimal/simple goal vs. complex platform scope',
+    category: 'Deliverable',
+    rationale: 'A minimal, low-complexity build may conflict with rich animations, dashboards, or marketplace workflows.',
+    question: 'Which features are essential for a simple version 1, and should advanced flows move to Phase 2?',
+    briefField: 'scope',
+  },
 ];
 
 export function analyzeRequestWithRules(input: RuleAnalysisInput) {
@@ -429,23 +598,23 @@ export function analyzeRequestWithRules(input: RuleAnalysisInput) {
     });
   };
 
-  // 1. Explicit pages / sections
-  const pageListQuote = findQuote(
-    text,
-    /[^.!?\n]*\b(\d+\s+pages?|home(?:\s+page)?|about(?:\s+page)?|services?|pricing|contact(?:\s+page|\s+form)?|blog|faq|portfolio|gallery|checkout|product\s+pages?|cart|dashboard)\b[^.!?\n]*/i
-  );
-  if (pageListQuote) {
+  // 1. Explicit pages / sections (scan all sentences so multi-sentence lists are captured)
+  const pageSentences = text.split(/(?<=[.!?])\s+|\n+/);
+  for (const sentence of pageSentences) {
+    const trimmedSentence = sentence.trim();
+    if (!trimmedSentence) continue;
     const pageMatches =
-      pageListQuote.match(/\b(home|about|services?|pricing|contact|blog|faq|portfolio|gallery|checkout|product|cart|dashboard)\b/gi) || [];
+      trimmedSentence.match(/\b(home|about|services?|pricing|contact|blog|faq|portfolio|gallery|checkout|product|cart|dashboard|login|register|settings)\b/gi) || [];
     const uniquePages = new Set(pageMatches.map((m) => m.toLowerCase()));
-    if (/\b\d+\s+pages?\b/i.test(pageListQuote) || uniquePages.size >= 2) {
+    if (/\b\d+\s+pages?\b/i.test(trimmedSentence) || uniquePages.size >= 2) {
       addConfirmed({
         title: 'Specified site pages / sections',
         category: 'Deliverable',
-        quote: pageListQuote,
+        quote: trimmedSentence.slice(0, 240),
         rationale: 'Client explicitly named specific pages or sections to include.',
         briefField: 'scope',
       });
+      break;
     }
   }
 
@@ -492,25 +661,28 @@ export function analyzeRequestWithRules(input: RuleAnalysisInput) {
     });
   }
 
-  // Explicit dates / deadlines (avoid false positives like "24/7" availability)
-  const dateQuote = findQuote(
-    text,
-    /[^.!?\n]*\b((?:by|before|on|deadline[:\s]+)\s*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(?:,?\s+\d{4})?|(?<!\b24)\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})\b|\b(?:due|by|before|on|launch(?:es|ing)?\s+on)\s+\d{1,2}[/-]\d{1,2}\b|\d+\s+(?:weeks?|days?|months?)\s*(?:timeline|delivery|from\s+now)?|end\s+of\s+(?:this\s+month|next\s+month|q[1-4]|the\s+month|the\s+week))\b[^.!?\n]*/i
-  );
-  if (dateQuote && !/^\s*[^.!?\n]*\b24\s*\/\s*7\b[^.!?\n]*$/.test(dateQuote)) {
-    addConfirmed({
-      title: 'Target timeline / deadline stated',
-      category: 'Date',
-      quote: dateQuote,
-      rationale: 'Explicit date or concrete duration provided in the request.',
-      briefField: 'timeline',
-    });
+  // Explicit dates / deadlines (avoid false positives like "24/7" availability without hiding real dates)
+  const sanitizedForDates = text.replace(/\b24\s*\/\s*7\b/gi, (m) => ' '.repeat(m.length));
+  const datePattern =
+    /[^.!?\n]*\b((?:by|before|on|deadline[:\s]+|target[:\s]+)\s*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(?:,?\s+\d{4})?|(?:next|this)\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|\bin\s+\d+\s+(?:days?|weeks?|months?)\b|\bq[1-4]\s+\d{4}\b|\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})\b|\b(?:due|by|before|on|launch(?:es|ing)?\s+on)\s+\d{1,2}[/-]\d{1,2}\b|\d+\s+(?:weeks?|days?|months?)\s*(?:timeline|delivery|turnaround|from\s+now)?|end\s+of\s+(?:this\s+month|next\s+month|q[1-4]|the\s+month|the\s+week))\b[^.!?\n]*/i;
+  const dateMatch = sanitizedForDates.match(datePattern);
+  if (dateMatch && typeof dateMatch.index === 'number') {
+    const rawSlice = text.slice(dateMatch.index, dateMatch.index + dateMatch[0].length).trim().replace(/^[,;:\s]+|[,;:\s]+$/g, '');
+    if (rawSlice.length >= 4 && !/^\b24\s*\/\s*7\b$/i.test(rawSlice)) {
+      addConfirmed({
+        title: 'Target timeline / deadline stated',
+        category: 'Date',
+        quote: rawSlice,
+        rationale: 'Explicit date or concrete duration provided in the request.',
+        briefField: 'timeline',
+      });
+    }
   }
 
-  // Explicit budget
+  // Explicit budget (supports symbol-first, currency-first, suffix, and ranges)
   const budgetQuote = findQuote(
     text,
-    /[^.!?\n]*(?:\$\s?\d[\d,.]*(?:[kK])?(?:\s?[-–to]+\s?\$?\d[\d,.]*(?:[kK])?)?|₹\s?\d[\d,.]*(?:[kK])?|Rs\.?\s?\d[\d,.]*(?:[kK])?|€\s?\d[\d,.]*(?:[kK])?|£\s?\d[\d,.]*(?:[kK])?|\b\d[\d,.]*(?:[kK])?\s*(?:USD|INR|EUR|GBP)\b|\bbudget\s+(?:is|of|around|under|up\s+to)\s+[\$₹€£]?\d[\d,.kK]*)[^.!?\n]*/i
+    /[^.!?\n]*(?:(?:between\s+)?[\$₹€£]\s?\d[\d,.]*(?:[kK])?(?:\s*(?:[-–]|to|and)\s*[\$₹€£]?\s?\d[\d,.]*(?:[kK])?)?|\bRs\.?\s?\d[\d,.]*(?:[kK])?|\b(?:USD|INR|EUR|GBP)\s?\d[\d,.]*(?:[kK])?|\b\d[\d,.]*(?:[kK])?\s*(?:USD|INR|EUR|GBP)\b|\bbudget\s+(?:is|of|around|under|up\s+to)\s+[\$₹€£]?\d[\d,.kK]*)[^.!?\n]*/i
   );
   if (budgetQuote) {
     addConfirmed({
@@ -663,7 +835,9 @@ export function analyzeRequestWithRules(input: RuleAnalysisInput) {
       briefField: 'contentOwner',
     },
     {
-      condition: !requirements.some((r) => r.category === 'Feature' && r.status === 'confirmed'),
+      condition:
+        normalizeTemplateId(input.templateId) !== 'branding' &&
+        !requirements.some((r) => r.category === 'Feature' && r.status === 'confirmed'),
       title: 'Must-have features & integrations',
       category: 'Feature',
       rationale: 'No concrete interactive features (forms, booking, payments, CMS, auth) are confirmed.',
@@ -691,6 +865,7 @@ export function analyzeRequestWithRules(input: RuleAnalysisInput) {
     },
     {
       condition:
+        normalizeTemplateId(input.templateId) !== 'branding' &&
         !lower.includes('hosting') &&
         !lower.includes('domain') &&
         !lower.includes('vercel') &&
@@ -751,9 +926,12 @@ export function analyzeRequestWithRules(input: RuleAnalysisInput) {
     }
   }
 
-  // E-commerce specific gaps
+  // E-commerce specific gaps (avoid firing on branding-only briefs or brick-and-mortar "coffee shop")
+  const selectedTemplate = normalizeTemplateId(input.templateId);
   const isEcommerce =
-    /\b(e-commerce|online\s+store|buy\s+products?|clothing\s+business|sell\s+online|shop|cart|checkout)\b/i.test(text);
+    selectedTemplate === 'ecommerce' ||
+    (selectedTemplate !== 'branding' &&
+      /\b(e-commerce|online\s+store|buy\s+products?|clothing\s+business|sell\s+online|shopping\s+cart|checkout)\b/i.test(text));
   if (isEcommerce) {
     const hasGateway = /\b(stripe|paypal|razorpay|shopify\s+payments|square|cash\s+on\s+delivery|cod)\b/i.test(text);
     const hasDelivery = /\b(shipping|delivery|fulfillment|courier|local\s+pickup)\b/i.test(text);
@@ -803,11 +981,38 @@ export function analyzeRequestWithRules(input: RuleAnalysisInput) {
     }
   }
 
+  // Template-specific missing checks (General, Web App, E-Commerce, Mobile, Capstone, Branding)
+  const templateId = normalizeTemplateId(input.templateId);
+  const templateMeta = PROJECT_TEMPLATE_META[templateId];
+  for (const extra of templateMeta.extraChecks) {
+    if (extra.alreadySatisfied(lower)) continue;
+    const reqId = makeId('req');
+    requirements.push({
+      id: reqId,
+      status: 'missing',
+      title: extra.title,
+      category: extra.category,
+      quote: null,
+      conflictQuote: null,
+      rationale: extra.rationale,
+      briefField: extra.briefField,
+    });
+    missingQuestions.push({
+      id: makeId('q'),
+      linkedRequirementId: reqId,
+      priority: extra.priority,
+      question: extra.question,
+      reason: `${templateMeta.label} check: ${extra.title}.`,
+      answer: '',
+      includeInMessage: extra.priority !== 'low',
+    });
+  }
+
   // Prioritize conflicts first, then high -> medium -> low, cap at 10
   const rankMap: Record<Priority, number> = { high: 1, medium: 2, low: 3 };
   const questions = [...conflictQuestions, ...missingQuestions, ...unclearQuestions]
     .sort((a, b) => rankMap[a.priority] - rankMap[b.priority])
-    .slice(0, 10);
+    .slice(0, 12);
 
   // Strictly confirmed brief (never invent facts; unresolved => "To be confirmed")
   const joinConfirmedByField = (field: BriefField) => {
@@ -867,16 +1072,19 @@ export function analyzeRequestWithRules(input: RuleAnalysisInput) {
     id: makeId('proj'),
     title: input.title?.trim() || inferProjectTitle(text),
     clientName: input.clientName?.trim() || '',
-    inputType: input.inputType === 'pdf' || input.inputType === 'docx' ? input.inputType : 'text',
+    inputType: input.inputType || 'text',
     fileName: input.fileName ? String(input.fileName).slice(0, 180) : null,
+    templateId,
     sourceText: text,
     status: hasUnresolved ? 'awaiting_client' : 'ready',
+    archived: false,
     createdAt: now,
     updatedAt: now,
     requirements,
     questions,
     brief,
     checklist,
+    revisions: [],
     analysisSource: 'rule-engine',
   };
 }

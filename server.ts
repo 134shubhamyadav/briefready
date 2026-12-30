@@ -3,10 +3,14 @@ import multer from 'multer';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { extractDocumentText } from './server/extract.ts';
-import { analyzeRequestWithGemini, getActiveGeminiModel } from './server/gemini.ts';
+import { extractDocumentText, extractImageTextWithGemini } from './server/extract.ts';
+import { analyzeRequestWithGemini } from './server/gemini.ts';
+import { analyzeRequestWithGroq, isGroqConfigured } from './server/groq.ts';
 import { analyzeRequestWithRules } from './server/ruleEngine.ts';
-import { buildBriefPdfBuffer, slugifyFilename } from './server/pdf.ts';
+import { matchRepliesWithAI, matchRepliesWithRules, type OpenQuestionInput } from './server/replyMatcher.ts';
+import { buildBriefPdfBuffer, slugifyFilename, type PdfBrandingOptions } from './server/pdf.ts';
+import { buildBriefDocxBuffer } from './server/docx.ts';
+import { normalizeTemplateId } from './server/templates.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -59,58 +63,102 @@ app.use((_req: Request, res: Response, next: NextFunction) => {
   res.setHeader('Referrer-Policy', 'same-origin');
   next();
 });
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '2mb' }));
 
-// Health & runtime capability check (never exposes secrets)
+function extractExportPayload(body: unknown): {
+  project: Record<string, unknown> | null;
+  branding: PdfBrandingOptions;
+} {
+  if (!body || typeof body !== 'object') {
+    return { project: null, branding: {} };
+  }
+  const obj = body as Record<string, unknown>;
+  if (obj.project && typeof obj.project === 'object') {
+    return {
+      project: obj.project as Record<string, unknown>,
+      branding: obj.branding && typeof obj.branding === 'object' ? (obj.branding as PdfBrandingOptions) : {},
+    };
+  }
+  return {
+    project: obj,
+    branding: obj.branding && typeof obj.branding === 'object' ? (obj.branding as PdfBrandingOptions) : {},
+  };
+}
+
+// Health & runtime capability check (never exposes secrets or provider names)
 app.get('/api/health', (_req: Request, res: Response) => {
+  const geminiConfigured = Boolean(process.env.GEMINI_API_KEY?.trim());
+  const groqConfigured = isGroqConfigured();
   res.json({
     status: 'ok',
-    aiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
-    aiModel: getActiveGeminiModel(),
+    defaultMode: 'rules',
     ruleEngineAvailable: true,
-    parsers: ['pdf', 'docx'],
+    aiConfigured: geminiConfigured || groqConfigured,
+    imageOcrAvailable: geminiConfigured,
+    parsers: ['pdf', 'docx', 'txt', 'md', 'eml', 'csv'],
     pdfExport: true,
+    docxExport: true,
     maxUploadMb: MAX_UPLOAD_MB,
   });
 });
 
-// Real PDF / DOCX text extraction (in-memory only)
+// Multi-format document text extraction (in-memory only)
 app.post('/api/inputs/extract', upload.single('file'), async (req: Request, res: Response) => {
   try {
     if (!req.file) {
-      res.status(400).json({ detail: 'Please attach a .pdf or .docx file to extract text.' });
+      res.status(400).json({
+        detail: 'Please attach a .pdf, .docx, .txt, .md, .eml, .csv, or screenshot image.',
+      });
       return;
     }
     const result = await extractDocumentText(req.file);
     res.json(result);
   } catch (err: unknown) {
-    const typed = err as { status?: number; message?: string };
+    const typed = err as { status?: number; message?: string; code?: string };
     res.status(typed?.status || 500).json({
+      ...(typed?.code ? { code: typed.code } : {}),
       detail: typed?.message || 'Unable to extract text from this document.',
     });
   }
 });
 
-// Structured brief analysis: explicit mode validation ('gemini' | 'rules') — never silently falls back
+// Dedicated image OCR endpoint
+app.post('/api/inputs/ocr', upload.single('file'), async (req: Request, res: Response) => {
+  try {
+    if (!req.file) {
+      res.status(400).json({ detail: 'Please attach a PNG, JPG, or WebP screenshot.' });
+      return;
+    }
+    const result = await extractImageTextWithGemini(req.file);
+    res.json(result);
+  } catch (err: unknown) {
+    const typed = err as { status?: number; message?: string; code?: string };
+    res.status(typed?.status || 500).json({
+      ...(typed?.code ? { code: typed.code } : {}),
+      detail: typed?.message || 'Unable to read text from this image.',
+    });
+  }
+});
+
+// Structured brief analysis:
+//   'rules' (default): instant built-in Rule Engine
+//   'ai' (also accepts legacy 'groq'/'gemini'): tries configured AI providers in order,
+//       then automatically falls back to the built-in Rule Engine if unavailable.
 app.post('/api/analysis/run', async (req: Request, res: Response) => {
   try {
     const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
     const sourceText = typeof body.sourceText === 'string' ? body.sourceText.trim() : '';
 
-    if (body.mode !== undefined && body.mode !== 'rules' && body.mode !== 'gemini') {
+    const validModes = new Set(['rules', 'ai', 'groq', 'gemini']);
+    if (body.mode !== undefined && !validModes.has(String(body.mode))) {
       res.status(400).json({
-        detail: 'Invalid analysis mode. Choose "rules" or "gemini".',
+        detail: 'Invalid analysis mode. Choose "rules" or "ai".',
       });
       return;
     }
 
-    const aiConfigured = Boolean(process.env.GEMINI_API_KEY?.trim());
-    const requestedMode: 'rules' | 'gemini' =
-      body.mode === 'rules' || body.mode === 'gemini'
-        ? body.mode
-        : aiConfigured
-        ? 'gemini'
-        : 'rules';
+    const rawMode = String(body.mode || 'rules');
+    const useAi = rawMode === 'ai' || rawMode === 'groq' || rawMode === 'gemini';
 
     if (sourceText.length < MIN_TEXT_CHARS) {
       res.status(400).json({
@@ -127,39 +175,57 @@ app.post('/api/analysis/run', async (req: Request, res: Response) => {
 
     const title = typeof body.title === 'string' ? body.title.slice(0, 120) : '';
     const clientName = typeof body.clientName === 'string' ? body.clientName.slice(0, 120) : '';
-    const inputType = body.inputType === 'pdf' || body.inputType === 'docx' ? body.inputType : 'text';
+    const allowedInputTypes = new Set(['text', 'pdf', 'docx', 'image', 'multi']);
+    const inputType = allowedInputTypes.has(String(body.inputType)) ? String(body.inputType) : 'text';
     const fileName = typeof body.fileName === 'string' ? body.fileName.slice(0, 180) : null;
+    const templateId = normalizeTemplateId(body.templateId);
 
-    if (requestedMode === 'rules') {
-      const project = analyzeRequestWithRules({
-        sourceText,
-        title,
-        clientName,
-        inputType,
-        fileName,
-      });
-      res.json(project);
+    const commonInput = { sourceText, title, clientName, inputType, fileName, templateId };
+
+    if (!useAi) {
+      res.json(analyzeRequestWithRules(commonInput));
       return;
     }
 
-    if (!aiConfigured) {
-      res.status(503).json({
-        code: 'GEMINI_KEY_MISSING',
-        detail:
-          'Free Gemini API key is not configured yet. Add GEMINI_API_KEY in .env or Settings > Secrets anytime, or run the Built-in Rule Engine right now with no key.',
-      });
-      return;
+    // Build ordered failover chain of configured AI providers (never expose provider names to UI)
+    const providers: Array<'groq' | 'gemini'> = [];
+    if (rawMode === 'gemini') {
+      if (process.env.GEMINI_API_KEY?.trim()) providers.push('gemini');
+      if (isGroqConfigured()) providers.push('groq');
+    } else {
+      if (isGroqConfigured()) providers.push('groq');
+      if (process.env.GEMINI_API_KEY?.trim()) providers.push('gemini');
     }
 
-    const project = await analyzeRequestWithGemini({
-      sourceText,
-      title,
-      clientName,
-      inputType,
-      fileName,
+    for (const provider of providers) {
+      try {
+        const result =
+          provider === 'groq'
+            ? await analyzeRequestWithGroq(commonInput)
+            : await analyzeRequestWithGemini(commonInput);
+        res.json({
+          ...result,
+          analysisSource: 'smart-ai',
+        });
+        return;
+      } catch (providerErr) {
+        console.warn(
+          `AI provider ${provider} failed, trying fallback:`,
+          providerErr instanceof Error ? providerErr.message : providerErr
+        );
+      }
+    }
+
+    // Automatic fallback to free built-in Rule Engine so users always get a working brief
+    const fallbackProject = analyzeRequestWithRules(commonInput);
+    res.json({
+      ...fallbackProject,
+      usedFallback: true,
+      fallbackNote:
+        providers.length === 0
+          ? 'Smart AI is not configured on the server yet, so BriefReady ran the Built-in engine.'
+          : 'Smart AI was temporarily unavailable, so BriefReady completed this review using the Built-in engine.',
     });
-
-    res.json(project);
   } catch (err: unknown) {
     const typed = err as { status?: number; message?: string; code?: string };
     res.status(typed?.status || 500).json({
@@ -169,17 +235,91 @@ app.post('/api/analysis/run', async (req: Request, res: Response) => {
   }
 });
 
-// Shared server-side PDF export handler
+// Client reply matcher with unified AI failover -> built-in Rule Engine fallback
+app.post('/api/analysis/match-replies', async (req: Request, res: Response) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    const replyText = typeof body.replyText === 'string' ? body.replyText.trim() : '';
+    const rawQuestions = Array.isArray(body.questions) ? body.questions : [];
+    const questions: OpenQuestionInput[] = rawQuestions
+      .filter((q): q is Record<string, unknown> => Boolean(q && typeof q === 'object'))
+      .map((q) => ({
+        id: String(q.id || ''),
+        question: String(q.question || '').slice(0, 400),
+        reason: typeof q.reason === 'string' ? q.reason.slice(0, 240) : '',
+      }))
+      .filter((q) => q.id && q.question);
+
+    if (replyText.length < 3) {
+      res.status(400).json({ detail: 'Paste the client reply message before matching.' });
+      return;
+    }
+    if (questions.length === 0) {
+      res.status(400).json({ detail: 'There are no open questions to match against.' });
+      return;
+    }
+
+    const rawMode = String(body.mode || 'rules');
+    const useAi = rawMode === 'ai' || rawMode === 'groq' || rawMode === 'gemini';
+
+    let hadConfiguredProvider = false;
+    if (useAi) {
+      const providers: Array<'groq' | 'gemini'> = [];
+      if (isGroqConfigured()) providers.push('groq');
+      if (process.env.GEMINI_API_KEY?.trim()) providers.push('gemini');
+      hadConfiguredProvider = providers.length > 0;
+
+      for (const provider of providers) {
+        try {
+          const matches = await matchRepliesWithAI(
+            replyText.slice(0, MAX_TEXT_CHARS),
+            questions,
+            provider
+          );
+          res.json({ matches, engine: 'Smart AI', usedFallback: false });
+          return;
+        } catch (providerErr) {
+          console.warn(
+            `Reply matcher provider ${provider} failed, trying fallback:`,
+            providerErr instanceof Error ? providerErr.message : providerErr
+          );
+        }
+      }
+    }
+
+    const matches = matchRepliesWithRules(replyText.slice(0, MAX_TEXT_CHARS), questions);
+    res.json({
+      matches,
+      engine: 'Built-in Engine',
+      usedFallback: useAi,
+      ...(useAi
+        ? {
+            fallbackNote: hadConfiguredProvider
+              ? 'Smart AI was temporarily unavailable, so replies were matched with the Built-in engine.'
+              : 'Smart AI is not configured yet, so replies were matched with the Built-in engine.',
+          }
+        : {}),
+    });
+  } catch (err: unknown) {
+    const typed = err as { status?: number; message?: string; code?: string };
+    res.status(typed?.status || 500).json({
+      ...(typed?.code ? { code: typed.code } : {}),
+      detail: typed?.message || 'Could not match client reply.',
+    });
+  }
+});
+
+// Shared server-side PDF export handler (supports optional branding & sign-off)
 async function handlePdfExport(req: Request, res: Response) {
   try {
-    const payload = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : null;
-    if (!payload || typeof payload.title !== 'string' || !payload.title.trim()) {
+    const { project, branding } = extractExportPayload(req.body);
+    if (!project || typeof project.title !== 'string' || !project.title.trim()) {
       res.status(400).json({ detail: 'Invalid project brief payload for PDF export.' });
       return;
     }
 
-    const pdfBuffer = await buildBriefPdfBuffer(payload);
-    const filename = `${slugifyFilename(payload.title)}-brief.pdf`;
+    const pdfBuffer = await buildBriefPdfBuffer(project, branding);
+    const filename = `${slugifyFilename(project.title)}-brief.pdf`;
 
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
@@ -193,8 +333,37 @@ async function handlePdfExport(req: Request, res: Response) {
   }
 }
 
+// Shared server-side Word (.docx) export handler
+async function handleDocxExport(req: Request, res: Response) {
+  try {
+    const { project, branding } = extractExportPayload(req.body);
+    if (!project || typeof project.title !== 'string' || !project.title.trim()) {
+      res.status(400).json({ detail: 'Invalid project brief payload for DOCX export.' });
+      return;
+    }
+
+    const docxBuffer = await buildBriefDocxBuffer(project, branding);
+    const filename = `${slugifyFilename(project.title)}-brief.docx`;
+
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    );
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Content-Length', String(docxBuffer.length));
+    res.send(docxBuffer);
+  } catch (err: unknown) {
+    const typed = err as { message?: string };
+    res.status(500).json({
+      detail: typed?.message || 'Failed to generate downloadable Word document.',
+    });
+  }
+}
+
 app.post('/api/export/pdf', handlePdfExport);
 app.post('/api/projects/:id/export/pdf', handlePdfExport);
+app.post('/api/export/docx', handleDocxExport);
+app.post('/api/projects/:id/export/docx', handleDocxExport);
 
 // Error handler for Multer file-size limits and malformed JSON
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
@@ -252,6 +421,10 @@ async function startServer() {
     console.log(`BriefReady server listening on http://${HOST}:${PORT}`);
   });
 }
+
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled promise rejection in BriefReady server:', reason);
+});
 
 startServer().catch((err) => {
   console.error('Failed to start BriefReady server:', err);

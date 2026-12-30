@@ -1,31 +1,58 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Copy, Download, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowRight, Copy, Download, Trash2 } from 'lucide-react';
 import { ROUTES } from '../../../constants/routes';
 import { PROJECT_STATUS_META } from '../../../constants/taxonomy';
+import { getTemplateLabel } from '../../../constants/templates';
+import { getAnalysisSourceLabel } from '../../../utils/briefInsights';
 import { formatRelativeTime, getReadinessPercentage, getRequirementSummary } from '../../../utils/formatters';
 import { ProgressBar } from '../../ui/ProgressBar';
 
-export function ProjectCard({ project, onDuplicate, onDelete }) {
+export function ProjectCard({
+  project,
+  selected = false,
+  onToggleSelect,
+  onArchiveToggle,
+  onDuplicate,
+  onDelete,
+}) {
   const summary = getRequirementSummary(project.requirements || []);
   const readiness = getReadinessPercentage(project.requirements || [], project.questions || []);
   const openQuestions = (project.questions || []).filter((q) => !q.answer?.trim()).length;
   const statusMeta = PROJECT_STATUS_META[project.status] || PROJECT_STATUS_META.draft;
-  const sourceLabel = String(project.analysisSource || '').startsWith('gemini')
-    ? 'Gemini AI'
-    : project.analysisSource === 'rule-engine'
-    ? 'Rule Engine'
-    : 'Local Brief';
+  const sourceLabel = getAnalysisSourceLabel(project.analysisSource);
+  const templateLabel = getTemplateLabel(project.templateId);
 
   return (
-    <article className="group bg-white border border-ink-200 rounded-xl p-5 hover:border-brand-300 hover:-translate-y-0.5 hover:shadow-elevated transition-all duration-200 flex flex-col justify-between gap-5">
+    <article
+      className={`group bg-white border rounded-xl p-5 hover:-translate-y-0.5 hover:shadow-elevated transition-all duration-200 flex flex-col justify-between gap-5 ${
+        selected ? 'border-brand-700 ring-1 ring-brand-700/20' : 'border-ink-200 hover:border-brand-300'
+      } ${project.archived ? 'opacity-75' : ''}`}
+    >
       <div className="space-y-3">
         {/* Quiet unboxed metadata line */}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-500">
-          <span className={`font-semibold ${statusMeta.badgeClass}`}>{statusMeta.label}</span>
-          <span aria-hidden="true">·</span>
-          <span className="uppercase tracking-wide font-mono text-[11px]">{project.inputType}</span>
-          <span aria-hidden="true">·</span>
-          <span>{sourceLabel}</span>
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-500">
+            <span className={`font-semibold ${statusMeta.badgeClass}`}>{statusMeta.label}</span>
+            <span aria-hidden="true">·</span>
+            <span className="uppercase tracking-wide font-mono text-[11px]">{project.inputType}</span>
+            <span aria-hidden="true">·</span>
+            <span>{sourceLabel}</span>
+            {project.templateId && project.templateId !== 'general' && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="text-brand-700 font-medium">{templateLabel}</span>
+              </>
+            )}
+          </div>
+          {onToggleSelect && (
+            <input
+              type="checkbox"
+              checked={selected}
+              onChange={() => onToggleSelect(project.id)}
+              aria-label={`Select ${project.title}`}
+              className="mt-0.5 rounded border-ink-300 text-brand-700 focus:ring-brand-700 shrink-0 cursor-pointer"
+            />
+          )}
         </div>
 
         <div>
@@ -83,6 +110,17 @@ export function ProjectCard({ project, onDuplicate, onDelete }) {
           >
             <Download className="w-4 h-4" />
           </Link>
+          {onArchiveToggle && (
+            <button
+              type="button"
+              onClick={() => onArchiveToggle(project)}
+              className="p-1.5 rounded-md text-ink-500 hover:text-ink-900 hover:bg-ink-100"
+              title={project.archived ? 'Unarchive brief' : 'Archive brief'}
+              aria-label={project.archived ? `Unarchive ${project.title}` : `Archive ${project.title}`}
+            >
+              {project.archived ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onDuplicate?.(project.id)}

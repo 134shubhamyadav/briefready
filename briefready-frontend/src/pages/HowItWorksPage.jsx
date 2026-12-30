@@ -8,19 +8,18 @@ import { Button } from '../components/ui/Button';
 import { RevealBlock } from '../components/ui/MotionPrimitives';
 
 const WORKFLOW_NODES = [
-  { num: '01', title: 'Input Type', detail: 'Paste raw text or attach .pdf / .docx documents.' },
+  { num: '01', title: 'Input Type', detail: 'Paste raw text or attach .pdf, .docx, .txt, .md, .eml, .csv, or screenshot files.' },
   { num: '02', title: 'Signature Check', detail: 'Verify extension, MIME allowlist, size limit, and magic bytes in memory.' },
-  { num: '03', title: 'Requirement Extraction', detail: 'Run either the instant Built-in Rule Engine or optional Gemini AI.' },
+  { num: '03', title: 'Requirement Extraction', detail: 'Run the instant Built-in Engine or Smart AI with automatic fallback.' },
   { num: '04', title: 'Gap & Conflict Detection', detail: 'Flag vague terms, contradicting statements, and missing decisions.' },
   { num: '05', title: 'Clarification Questions', detail: 'Generate polite, prioritised questions ready to send verbatim.' },
-  { num: '06', title: 'Client Replies', detail: 'Record answers to promote open items straight into Confirmed scope.' },
+  { num: '06', title: 'Client Replies', detail: 'Match answers straight into Confirmed scope with one click.' },
   { num: '07', title: 'Editable Brief & Checklist', detail: 'Refine every section with unresolved fields labeled “To be confirmed”.' },
-  { num: '08', title: 'Save & Export', detail: 'Persist locally in your browser and download PDF, Markdown, or TXT.' },
+  { num: '08', title: 'Save & Export', detail: 'Persist locally in your browser and download PDF, DOCX, Markdown, JSON, or TXT.' },
 ];
 
 export function HowItWorksPage() {
   const [aiConfigured, setAiConfigured] = useState(null);
-  const [aiModel, setAiModel] = useState('gemini-helium');
 
   useEffect(() => {
     let active = true;
@@ -29,7 +28,6 @@ export function HowItWorksPage() {
       .then((h) => {
         if (!active) return;
         setAiConfigured(Boolean(h?.aiConfigured));
-        if (h?.aiModel) setAiModel(h.aiModel);
       })
       .catch(() => {
         if (active) setAiConfigured(false);
@@ -58,35 +56,35 @@ export function HowItWorksPage() {
     },
     {
       num: '03.',
-      layer: 'Built-in Rule Engine',
+      layer: 'Built-in Engine',
       tech: 'Deterministic server analyzer',
       status: 'Active',
       statusTone: 'text-confirmed-text',
-      detail: 'Works immediately with no API key. Extracts quoted requirements, detects vague wording and conflicts, checks e-commerce gaps, and links checklist items.',
+      detail: 'Works immediately with zero setup. Extracts quoted requirements, detects vague wording and conflicts, applies project templates, and links checklist items.',
     },
     {
       num: '04.',
-      layer: 'Gemini AI Engine',
-      tech: `Google Gemini API (${aiModel})`,
-      status: aiConfigured ? 'Active' : 'Optional free key',
+      layer: 'Smart AI',
+      tech: 'Automatic multi-stage failover',
+      status: aiConfigured ? 'Active' : 'Fallback ready',
       statusTone: aiConfigured ? 'text-confirmed-text' : 'text-unclear-text',
-      detail: 'Structured JSON output with stateless store: false privacy mode, conflict pair detection, and server-side verbatim quote verification.',
+      detail: 'Runs structured extraction with verbatim quote checks and automatic server-side failover to the Built-in Engine if no AI service is available or reachable.',
     },
     {
       num: '05.',
       layer: 'Document Parsers',
-      tech: 'pdf-parse · mammoth',
+      tech: 'pdf-parse · mammoth · text parsers',
       status: 'Active',
       statusTone: 'text-confirmed-text',
-      detail: 'Validates magic-byte signatures before extracting text strictly in memory. Uploaded documents are never written to disk.',
+      detail: 'Validates magic-byte signatures before extracting text strictly in memory across PDF, DOCX, TXT, MD, EML, CSV, and optional screenshot OCR.',
     },
     {
       num: '06.',
-      layer: 'Storage & PDF Export',
-      tech: 'localStorage · PDFKit',
+      layer: 'Storage & Multi-Format Export',
+      tech: 'localStorage · PDFKit · docx',
       status: 'Active',
       statusTone: 'text-confirmed-text',
-      detail: 'Saved briefs stay privately in your browser with zero login friction. Exports formatted A4 PDFs alongside Markdown (.md), TXT, and Print.',
+      detail: 'Saved briefs stay privately in your browser with backup/restore. Exports branded A4 PDFs, Word DOCX, Markdown (.md), JSON, TXT, and Print.',
     },
   ];
 
@@ -101,8 +99,8 @@ export function HowItWorksPage() {
           </h1>
           <p className="text-base text-ink-600 leading-relaxed max-w-2xl">
             {aiConfigured
-              ? 'Both Gemini AI and the Built-in Rule Engine are active on the server, alongside real PDF/DOCX extraction and PDF export.'
-              : 'The Built-in Rule Engine, real PDF/DOCX extraction, and PDF export run free right now with zero API keys. Add a free GEMINI_API_KEY in .env or Settings > Secrets anytime to unlock live Gemini AI.'}
+              ? 'Both Smart AI and the Built-in Engine are active on the server, alongside multi-format document extraction and PDF/DOCX export.'
+              : 'The Built-in Engine, multi-format document extraction, and PDF/DOCX export run immediately with zero setup. Smart AI automatically falls back to the Built-in Engine whenever needed.'}
           </p>
         </section>
 
@@ -166,7 +164,7 @@ export function HowItWorksPage() {
             <ul className="space-y-2 text-sm text-brand-100/90 leading-relaxed">
               <li>— Confirmed and unclear points always quote the client&apos;s exact wording.</li>
               <li>— Missing fields stay marked <span className="font-mono text-white">To be confirmed</span> rather than fabricated.</li>
-              <li>— Every brief records its true source (Rule Engine or Gemini AI)—never silent fallbacks.</li>
+              <li>— Every brief records its true source (Built-in Engine or Smart AI) and tells you clearly whenever a fallback occurs.</li>
             </ul>
           </div>
           <div className="lg:col-span-4 flex lg:justify-end">

@@ -9,12 +9,18 @@ export function validateRequestText(text) {
   let error = null;
 
   if (!trimmed) {
-    error = 'Please paste a project request or upload a PDF/DOCX file to continue.';
+    error = 'Please paste a project request or upload a document or screenshot to continue.';
   } else if (charCount < 10) {
     error = 'Please enter at least a short sentence (10+ characters) so BriefReady can review it.';
+  } else if (charCount > 30000) {
+    error = `Request text is ${charCount.toLocaleString()} characters, which exceeds the 30,000-character limit. Please trim extra sections before analyzing.`;
   } else if (wordCount < 10) {
     warnings.push(
       'Very short request detected. BriefReady will still extract what is stated and flag missing decisions.'
+    );
+  } else if (charCount >= 26000) {
+    warnings.push(
+      `Approaching the 30,000-character limit (${(30000 - charCount).toLocaleString()} characters remaining).`
     );
   }
 
@@ -34,8 +40,9 @@ export function validateUploadFile(file) {
   }
 
   const lowerName = file.name.toLowerCase();
+  const normalizedMime = (file.type || '').split(';')[0].trim().toLowerCase();
   const hasValidExt = APP_CONFIG.acceptedExtensions.some((ext) => lowerName.endsWith(ext));
-  const hasValidMime = !file.type || APP_CONFIG.acceptedMimeTypes.includes(file.type);
+  const hasValidMime = !normalizedMime || APP_CONFIG.acceptedMimeTypes.includes(normalizedMime);
 
   if (!hasValidExt || !hasValidMime) {
     return {
@@ -52,9 +59,14 @@ export function validateUploadFile(file) {
     };
   }
 
+  let fileType = 'text';
+  if (lowerName.endsWith('.pdf')) fileType = 'pdf';
+  else if (lowerName.endsWith('.docx')) fileType = 'docx';
+  else if (APP_CONFIG.acceptedImageExtensions.some((ext) => lowerName.endsWith(ext))) fileType = 'image';
+
   return {
     isValid: true,
     error: null,
-    fileType: lowerName.endsWith('.pdf') ? 'pdf' : 'docx',
+    fileType,
   };
 }

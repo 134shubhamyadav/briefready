@@ -23,9 +23,9 @@ export function ModeBadge({ compact = false }) {
     return (
       <span
         className="text-xs font-medium text-confirmed-text whitespace-nowrap shrink-0"
-        title="Gemini AI is configured on the server alongside the Built-in Rule Engine, PDF/DOCX extraction, and PDF export."
+        title="Smart AI is available alongside the Built-in Engine, document extraction, and PDF/DOCX export."
       >
-        {compact ? 'Gemini AI active' : 'Gemini AI · Local briefs'}
+        {compact ? 'Smart AI ready' : 'Smart AI · Local briefs'}
       </span>
     );
   }
@@ -33,9 +33,9 @@ export function ModeBadge({ compact = false }) {
   return (
     <span
       className="text-xs font-medium text-ink-500 whitespace-nowrap shrink-0"
-      title="Built-in Rule Engine, PDF/DOCX extraction, and PDF export are active. Add a free GEMINI_API_KEY in .env or Settings > Secrets to enable Gemini AI."
+      title="Built-in Engine, document extraction, and PDF/DOCX export are active. Smart AI automatically falls back to Built-in Engine when unavailable."
     >
-      {compact ? 'Rule Engine active' : 'Rule Engine · Local briefs'}
+      {compact ? 'Built-in ready' : 'Built-in · Local briefs'}
     </span>
   );
 }

@@ -48,13 +48,42 @@ export function slugifyFilename(title = 'project-brief'): string {
   );
 }
 
-export function buildBriefPdfBuffer(rawProject: Record<string, unknown>): Promise<Buffer> {
+function safeHex(val: unknown, fallback = '#0f5c4d'): string {
+  if (typeof val !== 'string') return fallback;
+  const cleaned = val.trim();
+  return /^#[0-9a-fA-F]{6}$/.test(cleaned) ? cleaned : fallback;
+}
+
+export interface PdfBrandingOptions {
+  brandName?: string;
+  authorName?: string;
+  accentColor?: string;
+  footerNote?: string;
+  includeSignOff?: boolean;
+  reviewerName?: string;
+  signOffDate?: string;
+}
+
+export function buildBriefPdfBuffer(
+  rawProject: Record<string, unknown>,
+  branding: PdfBrandingOptions = {}
+): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const title = safeText(rawProject.title, 160) || 'Project Brief';
     const clientName = safeText(rawProject.clientName, 120) || 'To be confirmed';
     const updatedAt = formatDate(rawProject.updatedAt);
     const sourceText = safeText(rawProject.sourceText, 30000) || '—';
-    const analysisSource = safeText(rawProject.analysisSource, 60);
+    const analysisSource = safeText(rawProject.analysisSource, 80);
+
+    const brandName = safeText(branding.brandName, 80) || 'BriefReady';
+    const authorName = safeText(branding.authorName, 80);
+    const accentColor = safeHex(branding.accentColor, '#0f5c4d');
+    const footerNote =
+      safeText(branding.footerNote, 180) ||
+      `${brandName}  ·  Unresolved items remain marked "To be confirmed" until approved.`;
+    const includeSignOff = branding.includeSignOff !== false;
+    const reviewerName = safeText(branding.reviewerName, 100);
+    const signOffDate = safeText(branding.signOffDate, 60) || updatedAt;
 
     const brief = (rawProject.brief && typeof rawProject.brief === 'object' ? rawProject.brief : {}) as Record<
       string,
@@ -109,7 +138,7 @@ export function buildBriefPdfBuffer(rawProject: Record<string, unknown>): Promis
       doc
         .font('Helvetica-Bold')
         .fontSize(10)
-        .fillColor('#0f5c4d')
+        .fillColor(accentColor)
         .text(`${num}. ${heading.toUpperCase()}`, leftX, doc.y, { characterSpacing: 0.8 });
       const lineY = doc.y + 3;
       doc.moveTo(leftX, lineY).lineTo(leftX + pageWidth, lineY).strokeColor('#d7ddd8').lineWidth(0.75).stroke();
@@ -117,28 +146,33 @@ export function buildBriefPdfBuffer(rawProject: Record<string, unknown>): Promis
     };
 
     // Accent top bar
-    doc.rect(0, 0, doc.page.width, 6).fill('#0f5c4d');
+    doc.rect(0, 0, doc.page.width, 6).fill(accentColor);
 
     // Header
     doc.y = 42;
     doc
       .font('Helvetica-Bold')
       .fontSize(8.5)
-      .fillColor('#0f5c4d')
-      .text('BRIEFREADY  ·  CLARIFY FIRST. EXECUTE BETTER.', leftX, doc.y, { characterSpacing: 0.9 });
+      .fillColor(accentColor)
+      .text(`${brandName.toUpperCase()}  ·  CLARIFY FIRST. EXECUTE BETTER.`, leftX, doc.y, {
+        characterSpacing: 0.9,
+      });
 
     doc.moveDown(0.35);
     doc.font('Helvetica-Bold').fontSize(21).fillColor('#121816').text(title, leftX, doc.y, { width: pageWidth });
 
     doc.moveDown(0.25);
-    const sourceLabel = analysisSource.startsWith('gemini')
-      ? 'Gemini AI'
-      : analysisSource === 'rule-engine'
-      ? 'Rule Engine'
-      : 'Manual / Local';
+    const sourceLabel =
+      analysisSource === 'smart-ai' ||
+      analysisSource.startsWith('groq') ||
+      analysisSource.startsWith('gemini')
+        ? 'Smart AI'
+        : analysisSource === 'rule-engine'
+        ? 'Built-in Engine'
+        : 'Manual / Local';
     const metaLine = `Client: ${clientName}   |   Updated: ${updatedAt}${
-      analysisSource ? `   |   Source: ${sourceLabel}` : ''
-    }`;
+      authorName ? `   |   Prepared by: ${authorName}` : ''
+    }${analysisSource ? `   |   Source: ${sourceLabel}` : ''}`;
     doc.font('Helvetica').fontSize(9.5).fillColor('#35403c').text(metaLine, leftX, doc.y, { width: pageWidth });
 
     // Summary pills row
@@ -320,6 +354,30 @@ export function buildBriefPdfBuffer(rawProject: Record<string, unknown>): Promis
     const srcText = sourceText.slice(0, 8000);
     doc.text(srcText, leftX + 8, doc.y, { width: pageWidth - 16, lineGap: 2 });
 
+    // 6. Optional Formal Sign-Off Block
+    if (includeSignOff) {
+      drawSectionHeading('6', 'Scope Approval & Sign-Off');
+      ensureSpace(105);
+      const colGap = 18;
+      const colW = (pageWidth - colGap) / 2;
+      const boxY = doc.y;
+      const boxH = 88;
+      doc.roundedRect(leftX, boxY, colW, boxH, 5).fillAndStroke('#f5f6f4', '#d7ddd8');
+      doc.roundedRect(leftX + colW + colGap, boxY, colW, boxH, 5).fillAndStroke('#f5f6f4', '#d7ddd8');
+
+      doc.font('Helvetica-Bold').fontSize(7.5).fillColor('#5f6d68').text('CLIENT APPROVAL', leftX + 12, boxY + 10);
+      doc.font('Helvetica').fontSize(8.5).fillColor('#121816').text(`Name: ${clientName}`, leftX + 12, boxY + 26, { width: colW - 24 });
+      doc.font('Helvetica').fontSize(8.5).fillColor('#35403c').text('Signature: ______________________', leftX + 12, boxY + 48);
+      doc.font('Helvetica').fontSize(8.5).fillColor('#35403c').text('Date: ___________________________', leftX + 12, boxY + 66);
+
+      const rx = leftX + colW + colGap + 12;
+      doc.font('Helvetica-Bold').fontSize(7.5).fillColor('#5f6d68').text('PROJECT LEAD / REVIEWER', rx, boxY + 10);
+      doc.font('Helvetica').fontSize(8.5).fillColor('#121816').text(`Name: ${reviewerName || authorName || '______________________'}`, rx, boxY + 26, { width: colW - 24 });
+      doc.font('Helvetica').fontSize(8.5).fillColor('#35403c').text('Signature: ______________________', rx, boxY + 48);
+      doc.font('Helvetica').fontSize(8.5).fillColor('#35403c').text(`Date: ${signOffDate}`, rx, boxY + 66);
+      doc.y = boxY + boxH + 8;
+    }
+
     // Page footers
     const range = doc.bufferedPageRange();
     for (let i = range.start; i < range.start + range.count; i++) {
@@ -335,12 +393,7 @@ export function buildBriefPdfBuffer(rawProject: Record<string, unknown>): Promis
         .font('Helvetica')
         .fontSize(7.5)
         .fillColor('#5f6d68')
-        .text(
-          'Generated with BriefReady  ·  Unresolved items remain marked "To be confirmed" until approved.',
-          leftX,
-          footerY,
-          { lineBreak: false }
-        );
+        .text(footerNote, leftX, footerY, { width: pageWidth - 80, lineBreak: false });
       doc
         .font('Helvetica')
         .fontSize(7.5)

@@ -90,7 +90,7 @@ const CAPABILITIES = [
   { num: '02.', title: 'Verbatim Quote Verification', body: 'Confirmed and unclear items always link back to the exact phrase in the client message.' },
   { num: '03.', title: 'Conflicting Scope Detection', body: 'Catches contradictions such as “one-page static site” alongside “user accounts & custom checkout”.' },
   { num: '04.', title: 'No-Assumption Briefs', body: 'Unresolved fields remain explicitly labeled “To be confirmed” until you or the client approve them.' },
-  { num: '05.', title: 'Dual Analysis Engines', body: 'Run the instant Built-in Rule Engine right now, or enable Gemini AI via server secrets anytime.' },
+  { num: '05.', title: 'Dual Analysis Modes', body: 'Run the instant Built-in Engine right now, or switch to Smart AI with automatic fallback.' },
   { num: '06.', title: 'One-Click PDF Export', body: 'Download clean, multi-section A4 PDFs alongside Markdown (.md), plain text (.txt), and print preview.' },
 ];
 
@@ -138,7 +138,7 @@ export function HomePage() {
             </div>
 
             <p className="text-xs text-ink-500 pt-2">
-              Instant Built-in Rule Engine · Optional free Gemini AI · Briefs saved privately in your browser
+              Instant Built-in Engine · Smart AI with automatic fallback · Briefs saved privately in your browser
             </p>
           </motion.div>
 

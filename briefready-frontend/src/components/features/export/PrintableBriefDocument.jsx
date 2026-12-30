@@ -1,7 +1,9 @@
 import { BRIEF_SECTION_LABELS, PRIORITY_LEVELS } from '../../../constants/taxonomy';
 import { formatShortDate, getRequirementSummary } from '../../../utils/formatters';
 
-export function PrintableBriefDocument({ project }) {
+import { getAnalysisSourceLabel } from '../../../utils/briefInsights';
+
+export function PrintableBriefDocument({ project, branding = {} }) {
   if (!project) return null;
   const summary = getRequirementSummary(project.requirements || []);
   const brief = project.brief || {};
@@ -11,18 +13,22 @@ export function PrintableBriefDocument({ project }) {
     .filter((q) => !q.answer?.trim())
     .sort((a, b) => (PRIORITY_LEVELS[a.priority]?.rank || 9) - (PRIORITY_LEVELS[b.priority]?.rank || 9));
 
-  const sourceLabel = String(project.analysisSource || '').startsWith('gemini')
-    ? 'Gemini AI'
-    : project.analysisSource === 'rule-engine'
-    ? 'Rule Engine'
-    : 'Manual / Local';
+  const sourceLabel = getAnalysisSourceLabel(project.analysisSource);
+  const brandName = branding.brandName?.trim() || 'BriefReady';
+  const authorName = branding.authorName?.trim() || '';
+  const includeSignOff = branding.includeSignOff !== false;
+  const reviewerName = branding.reviewerName?.trim() || authorName;
+  const signOffDate = branding.signOffDate?.trim() || formatShortDate(project.updatedAt);
+  const footerNote =
+    branding.footerNote?.trim() ||
+    `${brandName} · Unresolved items remain marked "To be confirmed".`;
 
   return (
     <article className="print-document max-w-4xl mx-auto bg-white border border-ink-200 rounded-2xl p-7 sm:p-12 space-y-9 text-ink-900">
       <header className="border-b-2 border-ink-900 pb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1.5">
           <p className="font-mono text-xs text-brand-700">
-            BriefReady · Draft Project Brief
+            {brandName} · Draft Project Brief
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-ink-900">
             {project.title}
@@ -30,6 +36,11 @@ export function PrintableBriefDocument({ project }) {
           <p className="text-xs text-ink-600">
             Client: <span className="font-semibold text-ink-900">{project.clientName || 'To be confirmed'}</span>
             {' · '}Updated {formatShortDate(project.updatedAt)}
+            {authorName && (
+              <>
+                {' · '}Prepared by: <span className="font-semibold text-ink-900">{authorName}</span>
+              </>
+            )}
             {project.analysisSource && (
               <>
                 {' · '}Source: <span className="font-semibold text-ink-900">{sourceLabel}</span>
@@ -161,8 +172,30 @@ export function PrintableBriefDocument({ project }) {
         </blockquote>
       </section>
 
+      {includeSignOff && (
+        <section className="space-y-3 print-avoid-break">
+          <h2 className="font-mono text-xs text-brand-700">
+            {conflictingItems.length > 0 ? '06.' : '05.'} Scope Approval &amp; Sign-Off
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="rounded-lg border border-ink-200 bg-ink-50/60 p-4 space-y-2.5 text-xs text-ink-700">
+              <p className="font-mono text-[11px] font-semibold text-ink-500 uppercase">Client Approval</p>
+              <p>Name: <strong className="text-ink-900">{project.clientName || 'To be confirmed'}</strong></p>
+              <p>Signature: ___________________________</p>
+              <p>Date: ___________________________</p>
+            </div>
+            <div className="rounded-lg border border-ink-200 bg-ink-50/60 p-4 space-y-2.5 text-xs text-ink-700">
+              <p className="font-mono text-[11px] font-semibold text-ink-500 uppercase">Project Lead / Reviewer</p>
+              <p>Name: <strong className="text-ink-900">{reviewerName || '___________________________'}</strong></p>
+              <p>Signature: ___________________________</p>
+              <p>Date: {signOffDate}</p>
+            </div>
+          </div>
+        </section>
+      )}
+
       <footer className="pt-5 border-t border-ink-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-ink-500">
-        <span>Generated with BriefReady · Unresolved items remain marked &ldquo;To be confirmed&rdquo;.</span>
+        <span>{footerNote}</span>
         <span>Draft requires explicit client approval before kickoff.</span>
       </footer>
     </article>

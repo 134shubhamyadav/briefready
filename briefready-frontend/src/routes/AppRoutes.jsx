@@ -9,6 +9,7 @@ import { NewRequestPage } from '../pages/NewRequestPage';
 import { ReviewWorkspacePage } from '../pages/ReviewWorkspacePage';
 import { ExportPreviewPage } from '../pages/ExportPreviewPage';
 import { HowItWorksPage } from '../pages/HowItWorksPage';
+import { ShareClarificationPage } from '../pages/ShareClarificationPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 
 export function AppRoutes() {
@@ -27,6 +28,7 @@ export function AppRoutes() {
         <Route path={ROUTES.PROJECT_REVIEW()} element={<PageTransition><ReviewWorkspacePage /></PageTransition>} />
         <Route path={ROUTES.PROJECT_EXPORT()} element={<PageTransition><ExportPreviewPage /></PageTransition>} />
         <Route path={ROUTES.WORKFLOW} element={<PageTransition><HowItWorksPage /></PageTransition>} />
+        <Route path={ROUTES.SHARE} element={<PageTransition><ShareClarificationPage /></PageTransition>} />
         <Route path="*" element={<PageTransition><NotFoundPage /></PageTransition>} />
       </Routes>
     </AnimatePresence>
