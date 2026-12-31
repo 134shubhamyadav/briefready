@@ -81,7 +81,10 @@ export async function apiRequest(endpoint, options = {}) {
       return await response.text();
     } catch (err) {
       if (err.name === 'AbortError') {
-        throw new ApiError('Request timed out. Please verify the backend server is running.', 408);
+        throw new ApiError(
+          'Request timed out while waiting for a response. Please try again—large files or image OCR can take a little longer.',
+          408
+        );
       }
       if (err instanceof ApiError) throw err;
 

@@ -7,7 +7,7 @@ import {
   type AiAnalysisInput,
 } from './analysisShared.ts';
 
-const DEFAULT_MODEL_ID = 'gemini-helium';
+const DEFAULT_MODEL_ID = 'gemini-3.5-flash-lite';
 
 export function getActiveGeminiModel(): string {
   const configured = process.env.GEMINI_MODEL?.trim();

@@ -90,7 +90,7 @@ export function HowItWorksPage() {
 
   return (
     <MainLayout>
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20 space-y-16">
+      <div className="w-full px-4 sm:px-6 lg:px-10 py-14 sm:py-20 space-y-16">
         {/* Header */}
         <section className="max-w-3xl space-y-4 border-b border-ink-200 pb-10">
           <p className="font-mono text-xs text-brand-700">Workflow &amp; Architecture</p>

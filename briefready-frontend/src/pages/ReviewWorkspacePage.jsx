@@ -503,8 +503,8 @@ export function ReviewWorkspacePage() {
   return (
     <WorkspaceLayout fullWidth>
       {/* Workspace Header Bar */}
-      <div className="bg-white border-b border-ink-200 px-4 sm:px-6 py-3">
-        <div className="max-w-[1600px] mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="bg-white border-b border-ink-200 px-4 sm:px-6 lg:px-10 py-3">
+        <div className="w-full flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-3 min-w-0">
             <Link
               to={ROUTES.DASHBOARD}
@@ -623,7 +623,7 @@ export function ReviewWorkspacePage() {
       </div>
 
       {/* Split-Screen Workspace */}
-      <div className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:h-[calc(100vh-8.5rem)]">
+      <div className="flex-1 w-full px-4 sm:px-6 lg:px-10 py-4 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:h-[calc(100vh-8.5rem)]">
         {/* Left: Original Source Pane */}
         <section
           className={`lg:col-span-5 h-[65vh] lg:h-full min-h-0 ${

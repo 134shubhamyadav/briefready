@@ -188,7 +188,7 @@ export function DashboardPage() {
 
   return (
     <WorkspaceLayout>
-      <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-10 space-y-7">
+      <div className="w-full px-4 sm:px-6 lg:px-10 py-10 space-y-7">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-ink-200 pb-6">
           <div className="space-y-1">
             <p className="font-mono text-xs text-brand-700">Workspace</p>

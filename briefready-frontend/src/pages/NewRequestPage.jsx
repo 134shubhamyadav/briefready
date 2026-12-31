@@ -567,7 +567,7 @@ export function NewRequestPage() {
                           acceptExt={
                             inputMode === 'image'
                               ? '.png,.jpg,.jpeg,.webp'
-                              : '.pdf,.docx,.txt,.md,.eml,.csv,.png,.jpg,.jpeg,.webp'
+                              : '.pdf,.docx,.txt,.md,.eml,.csv'
                           }
                           uploadedFiles={uploadedFiles}
                           onFilesSelect={handleFilesSelect}
@@ -585,7 +585,9 @@ export function NewRequestPage() {
                         {isExtracting && (
                           <div className="flex items-center gap-2 text-xs font-medium text-brand-700">
                             <Loader2 className="w-4 h-4 animate-spin" />
-                            Extracting text from document...
+                            {inputMode === 'image'
+                              ? 'Extracting text from image...'
+                              : 'Extracting text from document...'}
                           </div>
                         )}
                         {!isExtracting && fileError && lastFailedBatch && (

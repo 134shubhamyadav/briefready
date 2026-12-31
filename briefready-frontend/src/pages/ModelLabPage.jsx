@@ -223,12 +223,12 @@ export function ModelLabPage() {
 
   return (
     <MainLayout>
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-12">
+      <div className="w-full px-4 sm:px-6 lg:px-10 py-10 sm:py-14 space-y-12">
         {/* Header */}
         <section className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-ink-200 pb-8">
-          <div className="space-y-3 max-w-2xl">
+          <div className="space-y-3 max-w-4xl">
             <p className="font-mono text-xs text-brand-700">Local Machine Learning · Zero API Keys</p>
-            <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-ink-900 leading-[1.08]">
+            <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-ink-900 leading-[1.08] [text-wrap:balance]">
               Model Training &amp; Evaluation Lab
             </h1>
             <p className="text-sm sm:text-base text-ink-600 leading-relaxed">
@@ -435,7 +435,7 @@ export function ModelLabPage() {
               </div>
 
               {/* Training Controls */}
-              <div className="lg:col-span-5 bg-white border border-ink-200 rounded-2xl p-6 space-y-5">
+              <div className="lg:col-span-5 bg-white border border-ink-200 rounded-2xl p-6 flex flex-col justify-between gap-5">
                 <div>
                   <h2 className="font-display text-xl font-bold text-ink-900">Training Controls</h2>
                   <p className="text-xs text-ink-500 mt-0.5">
@@ -599,10 +599,14 @@ export function ModelLabPage() {
                     <table className="w-full text-[11px] border-collapse">
                       <thead>
                         <tr>
-                          <th className="p-1.5 text-left font-mono text-ink-500 border-b border-ink-200">True \ Pred</th>
+                          <th className="p-2 text-left font-mono text-ink-500 border-b border-ink-200 whitespace-nowrap">True \ Pred</th>
                           {activeModel.metrics.labels.map((lbl) => (
-                            <th key={lbl} className="p-1.5 text-center font-mono text-ink-600 border-b border-ink-200 truncate max-w-[84px]" title={lbl}>
-                              {lbl.slice(0, 6)}
+                            <th
+                              key={lbl}
+                              className="p-2 text-center font-medium text-ink-700 border-b border-ink-200 whitespace-nowrap"
+                              title={lbl}
+                            >
+                              {lbl.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
                             </th>
                           ))}
                         </tr>
@@ -612,8 +616,8 @@ export function ModelLabPage() {
                           const trueLabel = activeModel.metrics.labels[rIdx];
                           return (
                             <tr key={trueLabel}>
-                              <td className="p-1.5 font-medium text-ink-700 whitespace-nowrap border-b border-ink-100">
-                                {trueLabel}
+                              <td className="p-2 font-medium text-ink-700 whitespace-nowrap border-b border-ink-100">
+                                {trueLabel.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
                               </td>
                               {row.map((val, cIdx) => {
                                 const intensity = val > 0 ? Math.min(0.85, 0.14 + (val / maxMatrixVal) * 0.7) : 0;
@@ -661,7 +665,9 @@ export function ModelLabPage() {
                     <tbody>
                       {activeModel.metrics.perClass.map((row) => (
                         <tr key={row.label} className="border-b border-ink-100">
-                          <td className="py-2 pr-4 font-medium text-ink-900">{row.label}</td>
+                          <td className="py-2 pr-4 font-medium text-ink-900">
+                            {row.label.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
+                          </td>
                           <td className="py-2 px-3 text-right font-mono tabular-nums text-ink-700">{pct(row.precision)}</td>
                           <td className="py-2 px-3 text-right font-mono tabular-nums text-ink-700">{pct(row.recall)}</td>
                           <td className="py-2 px-3 text-right font-mono tabular-nums font-semibold text-brand-800">{pct(row.f1)}</td>

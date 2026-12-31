@@ -5,7 +5,7 @@ import {
   type AiAnalysisInput,
 } from './analysisShared.ts';
 
-const DEFAULT_GROQ_MODEL = 'llama-3.3-70b-versatile';
+const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b';
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
 export function getActiveGroqModel(): string {

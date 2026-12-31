@@ -21,7 +21,7 @@ export const analysisService = {
     return apiRequest(API_ENDPOINTS.extractDocument, {
       method: 'POST',
       body: formData,
-      timeoutMs: 35000,
+      timeoutMs: 65000,
       retryOnNetworkError: true,
     });
   },
@@ -50,7 +50,7 @@ export const analysisService = {
       return await apiRequest(API_ENDPOINTS.analyzeRequest, {
         method: 'POST',
         body: { sourceText, title, clientName, inputType, fileName, mode, templateId },
-        timeoutMs: 45000,
+        timeoutMs: 60000,
       });
     } finally {
       clearInterval(interval);

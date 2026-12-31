@@ -21,18 +21,25 @@ export function BrandMark() {
       className="group inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 text-ink-900 hover:text-brand-700 transition-colors"
     >
       <svg
-        width="24"
-        height="24"
+        width="26"
+        height="26"
         viewBox="0 0 24 24"
         fill="none"
         aria-hidden="true"
         className="shrink-0 transition-transform duration-200 group-hover:scale-105"
       >
-        <rect x="2" y="2" width="20" height="20" rx="5" fill="#0f5c4d" />
+        <defs>
+          <linearGradient id="brLogoGrad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#01377D" />
+            <stop offset="0.55" stopColor="#009DD1" />
+            <stop offset="1" stopColor="#26B170" />
+          </linearGradient>
+        </defs>
+        <rect x="2" y="2" width="20" height="20" rx="6" fill="url(#brLogoGrad)" />
         <path
           d="M7.5 12.2L10.3 15L16.5 8.8"
-          stroke="#ffffff"
-          strokeWidth="2.1"
+          stroke="#FFFFFF"
+          strokeWidth="2.2"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -70,12 +77,8 @@ export function AppHeader({ fullWidth = false }) {
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-ink-50/95 backdrop-blur-sm border-b border-ink-200 no-print">
-      <div
-        className={`${
-          fullWidth ? 'max-w-[1600px]' : 'max-w-6xl'
-        } mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8`}
-      >
+    <header className="sticky top-0 z-40 bg-[#f6fcff]/80 backdrop-blur-xl border-b border-[#97e7f5]/50 shadow-[0_6px_24px_-12px_rgba(1,55,125,0.12)] no-print">
+      <div className="w-full px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-8">
         {/* Zone 1: Single-line Brand Wordmark */}
         <BrandMark />
 
@@ -97,7 +100,7 @@ export function AppHeader({ fullWidth = false }) {
                   <motion.span
                     layoutId="header-nav-indicator"
                     transition={SPRING_SNAPPY}
-                    className="absolute left-0 right-0 -bottom-[19px] h-[2px] bg-brand-700"
+                    className="absolute left-0 right-0 -bottom-[19px] h-[2.5px] rounded-full bg-brand-600"
                   />
                 )}
               </NavLink>
@@ -107,10 +110,11 @@ export function AppHeader({ fullWidth = false }) {
 
         {/* Zone 3: Single Primary Action */}
         <div className="flex items-center gap-3 shrink-0">
-          <Link to={ROUTES.NEW_REQUEST} className="hidden sm:inline-flex">
-            <Button variant="primary" size="sm">
-              Review Request
-            </Button>
+          <Link
+            to={ROUTES.NEW_REQUEST}
+            className="hidden sm:inline-flex items-center justify-center rounded-full px-5 py-1.5 text-sm font-semibold text-white dumroo-gold-pill hover:brightness-[1.05] active:scale-[0.97] transition-all whitespace-nowrap shrink-0"
+          >
+            Review Request
           </Link>
           <button
             type="button"
