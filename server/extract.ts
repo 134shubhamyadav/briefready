@@ -1,8 +1,27 @@
 import mammoth from 'mammoth';
-import { PDFParse } from 'pdf-parse';
 import { GoogleGenAI } from '@google/genai';
 import path from 'node:path';
 import { getActiveGeminiModel } from './gemini.ts';
+
+function ensurePdfGlobals() {
+  const g = globalThis as Record<string, unknown>;
+  if (typeof g.DOMMatrix === 'undefined') {
+    g.DOMMatrix = class DOMMatrix {
+      a = 1; b = 0; c = 0; d = 1; e = 0; f = 0;
+      constructor() {}
+      multiply() { return new (g.DOMMatrix as new () => object)(); }
+      translate() { return new (g.DOMMatrix as new () => object)(); }
+      scale() { return new (g.DOMMatrix as new () => object)(); }
+      inverse() { return new (g.DOMMatrix as new () => object)(); }
+    };
+  }
+  if (typeof g.ImageData === 'undefined') {
+    g.ImageData = class ImageData { constructor() {} };
+  }
+  if (typeof g.Path2D === 'undefined') {
+    g.Path2D = class Path2D { constructor() {} };
+  }
+}
 
 const PDF_MAGIC = Buffer.from([0x25, 0x50, 0x44, 0x46, 0x2d]); // "%PDF-"
 const ZIP_MAGIC = Buffer.from([0x50, 0x4b, 0x03, 0x04]); // "PK\x03\x04"
@@ -105,6 +124,8 @@ export async function extractDocumentText(file: Express.Multer.File): Promise<Ex
       throw err;
     }
 
+    ensurePdfGlobals();
+    const { PDFParse } = await import('pdf-parse');
     const parser = new PDFParse({ data: new Uint8Array(buffer) });
     try {
       const result = await parser.getText();

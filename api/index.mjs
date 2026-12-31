@@ -7,7 +7,6 @@ import { fileURLToPath as fileURLToPath2, pathToFileURL } from "node:url";
 
 // server/extract.ts
 import mammoth from "mammoth";
-import { PDFParse } from "pdf-parse";
 import { GoogleGenAI as GoogleGenAI2 } from "@google/genai";
 import path from "node:path";
 
@@ -513,6 +512,45 @@ async function analyzeRequestWithGemini(input) {
 }
 
 // server/extract.ts
+function ensurePdfGlobals() {
+  const g = globalThis;
+  if (typeof g.DOMMatrix === "undefined") {
+    g.DOMMatrix = class DOMMatrix {
+      a = 1;
+      b = 0;
+      c = 0;
+      d = 1;
+      e = 0;
+      f = 0;
+      constructor() {
+      }
+      multiply() {
+        return new g.DOMMatrix();
+      }
+      translate() {
+        return new g.DOMMatrix();
+      }
+      scale() {
+        return new g.DOMMatrix();
+      }
+      inverse() {
+        return new g.DOMMatrix();
+      }
+    };
+  }
+  if (typeof g.ImageData === "undefined") {
+    g.ImageData = class ImageData {
+      constructor() {
+      }
+    };
+  }
+  if (typeof g.Path2D === "undefined") {
+    g.Path2D = class Path2D {
+      constructor() {
+      }
+    };
+  }
+}
 var PDF_MAGIC = Buffer.from([37, 80, 68, 70, 45]);
 var ZIP_MAGIC = Buffer.from([80, 75, 3, 4]);
 var ALLOWED_PDF_MIMES = /* @__PURE__ */ new Set(["application/pdf", "application/x-pdf", "application/octet-stream"]);
@@ -580,6 +618,8 @@ async function extractDocumentText(file) {
       err2.status = 400;
       throw err2;
     }
+    ensurePdfGlobals();
+    const { PDFParse } = await import("pdf-parse");
     const parser = new PDFParse({ data: new Uint8Array(buffer) });
     try {
       const result = await parser.getText();
