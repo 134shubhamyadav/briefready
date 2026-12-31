@@ -540,7 +540,11 @@ process.on('unhandledRejection', (reason) => {
   console.error('Unhandled promise rejection in BriefReady server:', reason);
 });
 
-startServer().catch((err) => {
-  console.error('Failed to start BriefReady server:', err);
-  process.exit(1);
-});
+export default app;
+
+if (!process.env.VERCEL) {
+  startServer().catch((err) => {
+    console.error('Failed to start BriefReady server:', err);
+    process.exit(1);
+  });
+}
