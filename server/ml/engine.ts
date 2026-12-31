@@ -22,7 +22,12 @@ import {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const DATA_DIR = path.resolve(__dirname, '..', 'data');
+const CANDIDATE_DATA_DIRS = [
+  path.resolve(__dirname, '..', 'data'),
+  path.resolve(__dirname, '..', 'server', 'data'),
+  path.resolve(process.cwd(), 'server', 'data'),
+];
+const DATA_DIR = CANDIDATE_DATA_DIRS.find((d) => fs.existsSync(d)) || CANDIDATE_DATA_DIRS[0];
 const MODEL_FILE = path.resolve(DATA_DIR, 'ml-model.json');
 const FEEDBACK_FILE = path.resolve(DATA_DIR, 'ml-feedback.json');
 const MAX_FEEDBACK_ITEMS = 500;

@@ -8,7 +8,8 @@
   ],
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "npm run build --workspace=briefready-frontend",
+    "build": "npm run build --workspace=briefready-frontend && npm run build:api",
+    "build:api": "esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=api/index.mjs",
     "preview": "npm run preview --workspace=briefready-frontend",
     "start": "tsx server.ts",
     "test": "tsx server/tests/runTests.ts"
